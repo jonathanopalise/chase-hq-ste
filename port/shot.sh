@@ -26,10 +26,21 @@ for b in blk[1:]:
     p=by(ls[1])+by(ls[2]);pal=[]
     for i in range(16):
         w=p[2*i]<<8|p[2*i+1];f=lambda n:(((n&7)<<1)|(n>>3))*17;pal.append((f(w>>8&15),f(w>>4&15),f(w&15)))
-    ram=open('r%s.bin'%v,'rb').read();im=Image.new('RGB',(320,200));px=im.load()
+    ram=open('r%s.bin'%v,'rb').read();sy={l.split()[2]:int(l.split()[0],16) for l in open('t.sym') if len(l.split())==3}
+    lp=[pal]*200
+    if 'NBCUR' in sy:
+        L4=lambda a:int.from_bytes(ram[a:a+4],'big');q=L4(sy['NBCUR']);W2=lambda a:ram[a]<<8|ram[a+1]
+        if q:
+            y=0;cur=list(pal)
+            while W2(q)!=255:
+                y+=W2(q)
+                for k in range(4):w=W2(q+2+2*k);f=lambda n:(((n&7)<<1)|(n>>3))*17;cur[12+k]=(f(w>>8&15),f(w>>4&15),f(w&15))
+                for yy in range(y,200):lp[yy]=list(cur)
+                q+=10
+    im=Image.new('RGB',(320,200));px=im.load()
     for y in range(200):
         for g in range(20):
             o=base+y*160+g*8;w=[ram[o+2*k]<<8|ram[o+2*k+1] for k in range(4)]
-            for x in range(16):px[g*16+x,y]=pal[sum(((w[k]>>(15-x))&1)<<k for k in range(4))]
+            for x in range(16):px[g*16+x,y]=lp[y][sum(((w[k]>>(15-x))&1)<<k for k in range(4))]
     im.save('v%s.png'%v);f=by(ls[3]);print('vbl',v,'screen %06x'%base,'flips',f[0]<<24|f[1]<<16|f[2]<<8|f[3])
 EOF

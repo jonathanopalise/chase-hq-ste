@@ -1,7 +1,7 @@
 | minimal TOS stand-in: loads a PRG like GEMDOS Pexec, provides trap #1 and a cookie jar
 	.text
 start:	move.w #0x2700,%sr
-	move.b #0x05,0xffff8001.w
+	move.b #0x0a,0xffff8001.w
 	lea 0x1000.w,%sp
 	lea 0x8.w,%a0
 	moveq #61,%d0
@@ -28,7 +28,7 @@ start:	move.w #0x2700,%sr
 	move.l 6(%a1),%d3
 	move.l 10(%a1),%d4
 	move.l %a0,(%a0)
-	move.l #0x100000,4(%a0)
+	move.l #0x200000,4(%a0)
 	lea 0x100(%a0),%a2
 	move.l %a2,8(%a0)
 	move.l %d2,12(%a0)
@@ -63,7 +63,7 @@ start:	move.w #0x2700,%sr
 	bra.s 3b
 4:	adda.l %d0,%a3
 	bra.s 2b
-9:	lea 0x100000,%a1
+9:	lea 0x200000,%a1
 	move.l %a0,-(%a1)
 	clr.l -(%a1)
 	move.l %a1,%usp

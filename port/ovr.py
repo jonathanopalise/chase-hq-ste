@@ -7,7 +7,13 @@ GP={'A','B','C','D','E','H','L','Z','S','P'}   # 'C' doubles as reg C / flag C (
 OV={}
 def ov(a,asm,next=('ret',),use=(),de=(),**k):OV[a]=dict(asm=asm,next=list(next),use=set(use),**{'def':set(de)},**k)
 ALLDEF=('A','B','D','E','H','L','C','Z','S','P')
-ov(0x0bed,'''	ext.w %d0
+ov(0x0bed,'''
+.ifdef NAT
+.ifndef NATS
+	jbsr NFLUSH
+.endif
+.endif
+	ext.w %d0
 	subq.w #1,%d0
 	lsl.w #8,%d0
 	lsl.w #5,%d0

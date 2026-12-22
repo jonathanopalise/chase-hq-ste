@@ -1,0 +1,1806 @@
+| ---------------------------------------------------------------------------
+| native STE drawing. Colours 12-15 are the ground (planes 0/1 vary, 2/3 stay set) and are
+| changed down the screen by Timer B; everything else uses 0-11.
+| ---------------------------------------------------------------------------
+SKYL = 72			| screen line of playfield line 0
+B_SXI = 0xffff8a20
+B_SYI = 0xffff8a22
+B_SRC = 0xffff8a24
+B_EM1 = 0xffff8a28
+B_EM2 = 0xffff8a2a
+B_EM3 = 0xffff8a2c
+B_DXI = 0xffff8a2e
+B_DYI = 0xffff8a30
+B_DST = 0xffff8a32
+B_XC  = 0xffff8a36
+B_YC  = 0xffff8a38
+B_HOP = 0xffff8a3a
+B_CTL = 0xffff8a3c
+B_SKW = 0xffff8a3d
+	.macro SUP r
+	move.l #\r,NVEC
+	trap #3
+	.endm
+	.macro BGO
+	move.b #0x80,B_CTL.w
+77:	bset #7,B_CTL.w
+	nop
+	bne.s 77b
+	.endm
+TRAP3:	pea 1f(%pc)
+	move.l NVEC,-(%sp)
+	rts
+1:	rte
+| ---- once: tables
+NINIT:	lea NVARS,%a0
+	move.w #(NVEND-NVARS)/4-1,%d0
+1:	clr.l (%a0)+
+	dbra %d0,1b
+	| NTB: CPC byte -> 4 planes, low nibble = four STE pixels.  NTM: transparent pixels
+	lea NTB,%a0
+	lea NTM,%a1
+	moveq #0,%d0
+2:	moveq #0,%d2			| result
+	moveq #0,%d4			| transparent
+	moveq #1,%d5
+	move.w %d0,%d1
+3:	moveq #0,%d3			| pen of the left pixel
+	btst #7,%d1
+	jbeq 4f
+	addq.w #1,%d3
+4:	btst #3,%d1
+	jbeq 4f
+	addq.w #2,%d3
+4:	btst #5,%d1
+	jbeq 4f
+	addq.w #4,%d3
+4:	btst #1,%d1
+	jbeq 4f
+	addq.w #8,%d3
+4:	lsl.b #2,%d4
+	tst.w %d3
+	jbne 5f
+	addq.b #3,%d4
+5:	move.b NPEN(%pc,%d3.w),%d3
+	lsl.l #2,%d2
+	btst #0,%d3
+	jbeq 4f
+	or.l #0x03000000,%d2
+4:	btst #1,%d3
+	jbeq 4f
+	or.l #0x00030000,%d2
+4:	btst #2,%d3
+	jbeq 4f
+	or.l #0x00000300,%d2
+4:	btst #3,%d3
+	jbeq 4f
+	or.l #0x00000003,%d2
+4:	add.w %d1,%d1
+	dbra %d5,3b
+	move.l %d2,(%a0)+
+	move.b %d4,(%a1)+
+	addq.w #1,%d0
+	cmp.w #256,%d0
+	jbne 2b
+	jbra NFLUSH
+	|      cpc pen  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+NPEN:	.byte	0,0,2,3,4,5,6,7,8,9,5,6,11,6,1,10
+	.balign 2
+| forget all converted sprites
+NFLUSH:	movem.l %d0/%a0,-(%sp)
+	lea NHASH,%a0
+	move.w #1023,%d0
+1:	clr.l (%a0)+
+	clr.l (%a0)+
+	clr.l (%a0)+
+	dbra %d0,1b
+	move.l #NHEAP,NHP
+	clr.b NBGOK
+	movem.l (%sp)+,%d0/%a0
+	rts
+| ---------------------------------------------------------------- blitter fills
+| rectangle: d0 = first word column, d1 = words, d2 = first line, d3 = lines, d4 = colour, planes in d5 bits. all kept
+NFILL:	tst.w %d3
+	jble 9f
+	movem.l %d0-%d7/%a0,-(%sp)
+	movea.l NSCR,%a0
+	lsl.w #3,%d0
+	adda.w %d0,%a0
+	mulu #160,%d2
+	adda.l %d2,%a0
+	moveq #-1,%d0
+	move.l %d0,B_EM1.w
+	move.w %d0,B_EM3.w
+	move.w #8,B_DXI.w
+	move.w %d1,%d2
+	subq.w #1,%d2
+	lsl.w #3,%d2
+	neg.w %d2
+	add.w #160,%d2
+	move.w %d2,B_DYI.w
+	clr.b B_SKW.w
+	moveq #0,%d6
+1:	btst %d6,%d5
+	jbeq 3f
+	move.l %a0,B_DST.w
+	move.w %d1,B_XC.w
+	move.w %d3,B_YC.w
+	move.w #0x0000,%d0		| all zero
+	btst %d6,%d4
+	jbeq 2f
+	moveq #0x0f,%d0			| all one
+2:	move.w %d0,B_HOP.w
+	BGO
+3:	addq.l #2,%a0
+	addq.w #1,%d6
+	cmp.w #4,%d6
+	jbne 1b
+	movem.l (%sp)+,%d0-%d7/%a0
+9:	rts
+| remember a touched rectangle: d0 = word column, d1 = words, d2 = line, d3 = lines
+NRECT:	movem.l %d0-%d3/%a0-%a1,-(%sp)
+	movea.l NRL,%a0
+	move.w (%a0),%d4
+	cmp.w #NRMAX,%d4
+	jbcc 9f
+	addq.w #1,(%a0)
+	lsl.w #2,%d4
+	lea 2(%a0,%d4.w),%a0
+	move.b %d0,(%a0)+
+	move.b %d1,(%a0)+
+	move.b %d2,(%a0)+
+	move.b %d3,(%a0)+
+	cmp.w #SKL,%d2
+	jbcc 9f
+	jbra NMARK1
+| read-outs under a rectangle have to be laid over it again (arguments as NRECT)
+NMARK:	movem.l %d0-%d3/%a0-%a1,-(%sp)
+NMARK1:	add.w %d0,%d1
+	subq.w #1,%d1
+	lsl.w #2,%d0
+	lsl.w #2,%d1
+	jbsr GMASK
+	add.w %d2,%d3
+	cmp.w #SKL,%d3
+	jble 1f
+	move.w #SKL,%d3
+1:	sub.w %d2,%d3
+	lea TSD,%a0
+	lsl.w #2,%d2
+	adda.w %d2,%a0
+	jbra 3f
+2:	or.l %d0,(%a0)+
+3:	dbra %d3,2b
+9:	movem.l (%sp)+,%d0-%d3/%a0-%a1
+	rts
+| ---------------------------------------------------------------- start of a frame
+NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
+1:	tst.l PEND			| the buffer must be off the screen
+	jbne 1b
+	st NDRV
+	st SKYF
+	move.w CUR,%d0
+	move.l SCR0,%d1
+	lea NBUF0,%a4
+	tst.w %d0
+	jbeq 2f
+	move.l SCR1,%d1
+	lea NBUF1,%a4
+2:	move.l %d1,NSCR
+	move.l %a4,NBUF
+	lea 8(%a4),%a0
+	move.l %a0,NRL
+	| read-outs: find what changed
+	jbsr HUDUP
+	movea.l NBUF,%a4
+	tst.b (%a4)
+	jbne 3f
+	| buffer held another kind of screen: start afresh (sky and ground are filled by the hooks)
+	clr.w 8(%a4)
+	clr.w 2(%a4)			| sky lines
+	move.w #200,4(%a4)		| first ground line
+	move.b #0xff,1(%a4)		| sky colour
+	jbra 8f
+3:	| erase last time's sprites
+	moveq #0,%d7
+	move.b 1(%a4),%d7		| sky colour
+	lea 10(%a4),%a2
+	move.w 8(%a4),%d6
+	clr.w 8(%a4)
+	jbra 7f
+4:	moveq #0,%d0
+	moveq #0,%d1
+	moveq #0,%d2
+	moveq #0,%d3
+	move.b (%a2)+,%d0
+	move.b (%a2)+,%d1
+	move.b (%a2)+,%d2
+	move.b (%a2)+,%d3
+	add.w %d2,%d3			| end line
+	move.w %d3,-(%sp)
+	move.w 2(%a4),%d4		| part in the sky
+	cmp.w %d4,%d3
+	jble 5f
+	move.w %d4,%d3
+5:	sub.w %d2,%d3
+	jble 6f
+	move.w %d7,%d4
+	moveq #15,%d5
+	jbsr NFILL
+	cmp.w #SKL,%d2
+	jbcc 6f
+	jbsr NMARK
+6:	move.w (%sp)+,%d3		| part on the ground: two planes only
+	move.w 4(%a4),%d4
+	cmp.w %d4,%d2
+	jbge 5f
+	move.w %d4,%d2
+5:	sub.w %d2,%d3
+	jble 7f
+	moveq #12,%d4
+	moveq #12,%d5
+	jbsr NFILL
+7:	dbra %d6,4b
+8:	jbsr NHNEW
+	| ground planes 0/1: empty from the previous hill tops down
+	move.w 2(%a4),%d2
+	cmp.w #SKL,%d2
+	jbge 1f
+	move.w #SKL,%d2
+1:	move.w %d2,NCLR
+	move.w #200,%d3
+	sub.w %d2,%d3
+	moveq #0,%d0
+	moveq #20,%d1
+	moveq #0,%d4
+	moveq #3,%d5
+	jbsr NFILL
+	move.w #128,NYMIN
+	movem.l (%sp)+,%d0-%d7/%a0-%a5
+	rts
+| changed text groups: converted once, then written with sky behind them. a4 = buffer record
+NHNEW:	lea TPM,%a3
+	moveq #4,%d3			| where the other screen's flags are
+	tst.w CUR
+	beq.s 1f
+	addq.l #4,%a3
+	moveq #-4,%d3
+1:	clr.b NFRSH
+	tst.b (%a4)
+	bne.s 2f
+	st NFRSH			| fresh buffer: everything
+	moveq #SKL-1,%d6
+	movea.l %a3,%a0
+3:	move.l #ALLG,(%a0)
+	addq.l #8,%a0
+	dbra %d6,3b
+2:	moveq #0,%d0
+	cmp.b #5,1(%a4)
+	bne.s 1f
+	move.l #0xffff0000,%d0		| blue behind the text
+1:	move.l %d0,NSKYM
+	lea HM,%a0
+	lea NHM,%a1
+	lea NHG,%a5
+	lea NHC,%a4
+	movea.l NSCR,%a6
+	move.w #SKL-1,NCNT
+4:	move.l (%a3),%d7
+	jbeq 9f
+	move.l (%a3,%d3.w),%d4
+	clr.l (%a3)
+	tst.b NFRSH
+	beq.s 1f
+	moveq #-1,%d4
+1:	moveq #0,%d6			| group * 4
+5:	tst.l %d7
+	bmi.s 7f
+	cmp.l #0x01000000,%d7
+	bcc.s 6f
+	lsl.l #8,%d7
+	lsl.l #8,%d4
+	add.w #32,%d6
+	bra.s 5b
+6:	add.l %d7,%d7
+	add.l %d4,%d4
+	addq.w #4,%d6
+	bra.s 5b
+7:	tst.l %d4
+	bpl.s 8f
+	jbsr NHCNV
+8:	move.w %d6,%d2
+	add.w %d2,%d2
+	movem.l (%a4,%d2.w),%d0-%d1
+	lsr.w #2,%d2
+	move.w (%a1,%d2.w),%d5
+	swap %d5
+	clr.w %d5
+	and.l NSKYM,%d5
+	or.l %d5,%d0
+	or.l %d5,%d1
+	lsl.w #2,%d2
+	movem.l %d0-%d1,(%a6,%d2.w)
+	addq.w #4,%d6
+	add.l %d4,%d4
+	add.l %d7,%d7
+	bne.s 5b
+9:	addq.l #8,%a3
+	lea 80(%a0),%a0
+	lea 40(%a1),%a1
+	lea 160(%a4),%a4
+	addq.l #4,%a5
+	lea 160(%a6),%a6
+	subq.w #1,NCNT
+	jbpl 4b
+	lea ST,%a6
+	movea.l NBUF,%a4
+	rts
+| convert one group (d6 = 4 x group) of the current text line
+NHCNV:	movem.l %d0-%d2/%d4/%a2-%a3,-(%sp)
+	lea TAB,%a2
+	move.l (%a0,%d6.w),%d0		| mask
+	and.l #0xc0c0c0c0,%d0
+	moveq #0,%d1
+	move.w %d0,%d1
+	lsl.l #2,%d1
+	move.b (%a2,%d1.l),%d2
+	clr.w %d0
+	swap %d0
+	lsl.l #2,%d0
+	move.b (%a2,%d0.l),%d1
+	lsl.w #8,%d1
+	move.b %d2,%d1
+	move.w %d6,%d2
+	lsr.w #1,%d2
+	move.w %d1,(%a1,%d2.w)
+	move.w %d6,%d0			| does the group hold any text?
+	lsr.w #2,%d0
+	neg.w %d0
+	add.w #31,%d0
+	move.l (%a5),%d4
+	bset %d0,%d4
+	cmp.w #-1,%d1
+	bne.s 1f
+	bclr %d0,%d4
+1:	move.l %d4,(%a5)
+	lea HC-HM(%a0),%a3		| colour
+	move.l (%a3,%d6.w),%d0
+	moveq #0,%d1
+	move.w %d0,%d1
+	lsl.l #2,%d1
+	move.l (%a2,%d1.l),%d1
+	clr.w %d0
+	swap %d0
+	lsl.l #2,%d0
+	move.l (%a2,%d0.l),%d0
+	move.w %d6,%d2
+	add.w %d2,%d2
+	lea (%a4,%d2.w),%a3
+	movep.l %d0,0(%a3)
+	movep.l %d1,1(%a3)
+	movem.l (%sp)+,%d0-%d2/%d4/%a2-%a3
+	rts
+| ---------------------------------------------------------------- one road line
+| a2/a3 -> left/right edge words, d6.b ground colour, d7.b road colour, NY = playfield line,
+| a4 = its screen address (stepped up a line at the end). d0,d4,d5,a0 used
+NLADR:	move.w NY,%d0			| screen address of line NY -> a4
+	add.w #SKYL,%d0
+	mulu #160,%d0
+	movea.l NSCR,%a4
+	adda.l %d0,%a4
+	rts
+NLINE:	move.w NY,%d5
+	cmp.w #128,%d5
+	bcs.s 8f
+	lea -160(%a4),%a4
+	rts
+8:
+	cmp.w NYMIN,%d5
+	bcc.s 1f
+	move.w %d5,NYMIN
+1:	movem.l %d1-%d3/%a1,-(%sp)
+	lea NKEY,%a0			| colours of this line
+	move.w %d5,%d0
+	lsl.w #2,%d0
+	adda.w %d0,%a0
+	move.b %d6,(%a0)+
+	move.b %d7,(%a0)+
+	movea.l 16(%a6),%a1
+	move.b 2(%a1),(%a0)
+	move.w %d5,%d0
+	add.w #SKYL,%d0
+	cmp.w NCLR,%d0
+	bcc.s 1f
+	jbsr NCLRL
+1:	move.w (%a2),%d0
+	rol.w #8,%d0
+	add.w #32,%d0
+	move.w (%a3),%d4
+	rol.w #8,%d4
+	add.w #36,%d4
+	lsr.w #3,%d5
+	addq.w #2,%d5			| kerb width 2..17
+	cmp.w #320,%d0
+	jbge 7f
+	tst.w %d4
+	jble 7f
+	move.w %d5,%d1
+	lsl.w #2,%d1
+	lea NKM(%pc),%a0
+	move.l (%a0,%d1.w),%d3		| kerb pixels
+	cmp.w #303,%d0
+	bcc.s 5f			| also when negative
+	move.l %d3,%d2
+	moveq #15,%d1
+	and.w %d0,%d1
+	lsr.l %d1,%d2
+	move.w %d0,%d1
+	lsr.w #4,%d1
+	lsl.w #3,%d1
+	lea 2(%a4,%d1.w),%a0
+	or.w %d2,8(%a0)
+	swap %d2
+	or.w %d2,(%a0)
+	add.w %d5,%d0			| surface from here
+	bra.s 6f
+5:	add.w %d5,%d0
+	ble.s 51f			| left kerb wholly outside
+	jbsr NKERB
+	bra.s 6f
+51:	moveq #0,%d0
+6:	sub.w %d5,%d4			| to here, where the right kerb begins
+	cmp.w #303,%d4
+	bcc.s 5f
+	moveq #15,%d1
+	and.w %d4,%d1
+	lsr.l %d1,%d3
+	move.w %d4,%d1
+	lsr.w #4,%d1
+	lsl.w #3,%d1
+	lea 2(%a4,%d1.w),%a0
+	or.w %d3,8(%a0)
+	swap %d3
+	or.w %d3,(%a0)
+	bra.s 61f
+5:	cmp.w #320,%d4
+	bge.s 51f			| right kerb wholly outside
+	exg %d0,%d4
+	add.w %d5,%d0
+	jbsr NKERB
+	sub.w %d5,%d0
+	exg %d0,%d4
+	bra.s 61f
+51:	move.w #320,%d4
+61:	cmp.w %d0,%d4
+	jble 7f
+4:	| surface d0..d4-1
+	subq.w #1,%d4
+	lea NLM(%pc),%a1
+	move.w %d0,%d1
+	and.w #15,%d1
+	add.w %d1,%d1
+	move.w (%a1,%d1.w),%d2
+	move.w %d4,%d1
+	and.w #15,%d1
+	add.w %d1,%d1
+	move.w 32(%a1,%d1.w),%d3
+	lsr.w #4,%d0
+	lsr.w #4,%d4
+	sub.w %d0,%d4
+	lsl.w #3,%d0
+	lea (%a4,%d0.w),%a0
+	tst.w %d4
+	beq.s 3f
+	or.w %d2,(%a0)
+	move.w %d4,%d1
+	lsl.w #3,%d1
+	or.w %d3,(%a0,%d1.w)
+	neg.w %d4
+	addq.w #1,%d4
+	lsl.w #2,%d4
+	moveq #-1,%d0
+	jmp 2f(%pc,%d4.w)
+	.irp n,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1
+	move.w %d0,8*\n(%a0)
+	.endr
+2:	bra.s 7f
+3:	and.w %d3,%d2
+	or.w %d2,(%a0)
+7:	| lane markings
+	move.w 24(%a6),%d5
+	beq.s 9f
+	subq.w #1,%d5
+	movea.l %a2,%a1
+	move.w NY,%d3
+	lsr.w #5,%d3
+	addq.w #1,%d3
+	lsl.w #2,%d3
+	lea NKM(%pc),%a0
+	move.l (%a0,%d3.w),%d3
+1:	lea 256(%a1),%a1
+	move.w (%a1),%d0
+	rol.w #8,%d0
+	add.w #32,%d0
+	cmp.w #303,%d0
+	bcc.s 2f
+	move.l %d3,%d2
+	moveq #15,%d1
+	and.w %d0,%d1
+	lsr.l %d1,%d2
+	lsr.w #4,%d0
+	lsl.w #3,%d0
+	lea 2(%a4,%d0.w),%a0
+	or.w %d2,8(%a0)
+	swap %d2
+	or.w %d2,(%a0)
+2:	dbra %d5,1b
+9:	movem.l (%sp)+,%d1-%d3/%a1
+	lea -160(%a4),%a4
+	rts
+| kerb d5 wide ending at d0, partly outside. all kept
+NKERB:	movem.l %d0-%d4/%a0,-(%sp)
+	move.w %d0,%d3
+	move.w %d0,%d2
+	sub.w %d5,%d2
+	moveq #2,%d1
+	jbsr NSPAN
+	movem.l (%sp)+,%d0-%d4/%a0
+	rts
+NKM:	.dc.l 0,0x80000000,0xc0000000,0xe0000000,0xf0000000,0xf8000000,0xfc000000,0xfe000000,0xff000000
+	.dc.l 0xff800000,0xffc00000,0xffe00000,0xfff00000,0xfff80000,0xfffc0000,0xfffe0000,0xffff0000,0xffff8000
+| a4 = screen address of playfield line NY (planes 0/1 are made empty if they were not)
+NROW:	move.w NY,%d0
+	add.w #SKYL,%d0
+	movea.l NSCR,%a4
+	move.w %d0,%d4
+	mulu #160,%d4
+	adda.l %d4,%a4
+	cmp.w NCLR,%d0
+	jbcc 2f
+NCLRL:	movea.l %a4,%a0
+	moveq #19,%d4
+1:	clr.l (%a0)
+	addq.l #8,%a0
+	dbra %d4,1b
+2:	rts
+| d0 = left, d4 = right edge in game coordinates: kerbs and surface
+NSPAN2:	movem.l %d1-%d3/%d5,-(%sp)
+	move.w NY,%d5
+	lsr.w #3,%d5
+	addq.w #3,%d5			| kerb width
+	add.w #32,%d0
+	add.w #36,%d4
+	cmp.w %d4,%d0
+	jbge 9f
+	move.w %d0,%d2			| left kerb
+	move.w %d2,%d3
+	add.w %d5,%d3
+	move.w %d4,-(%sp)
+	move.w %d3,-(%sp)
+	moveq #2,%d1
+	jbsr NSPAN
+	move.w (%sp)+,%d2		| surface
+	move.w (%sp),%d3
+	sub.w %d5,%d3
+	move.w %d3,-(%sp)
+	moveq #0,%d1
+	jbsr NSPAN
+	move.w (%sp)+,%d2		| right kerb
+	move.w (%sp)+,%d3
+	moveq #2,%d1
+	jbsr NSPAN
+9:	movem.l (%sp)+,%d1-%d3/%d5
+	rts
+| byte-swapped lane mark in d0
+NLANE:	movem.l %d1-%d3,-(%sp)
+	rol.w #8,%d0
+	add.w #32,%d0
+	move.w %d0,%d2
+	move.w NY,%d3
+	lsr.w #5,%d3
+	addq.w #1,%d3
+	add.w %d2,%d3
+	moveq #2,%d1
+	jbsr NSPAN
+	movem.l (%sp)+,%d1-%d3
+	rts
+| set pixels d2..d3-1 on line a4 in the plane at offset d1. d0,d2,d3,d4,a0 used
+NSPAN:	tst.w %d2
+	jbpl 1f
+	moveq #0,%d2
+1:	cmp.w #320,%d3
+	jble 1f
+	move.w #320,%d3
+1:	cmp.w %d2,%d3
+	jble 9f
+	subq.w #1,%d3			| last pixel
+	move.w %d2,%d0
+	lsr.w #4,%d0
+	move.w %d3,%d4
+	lsr.w #4,%d4
+	sub.w %d0,%d4			| words - 1
+	lsl.w #3,%d0
+	add.w %d1,%d0
+	lea (%a4,%d0.w),%a0
+	and.w #15,%d2
+	and.w #15,%d3
+	add.w %d2,%d2
+	add.w %d3,%d3
+	move.w NLM(%pc,%d2.w),%d2
+	move.w NRM(%pc,%d3.w),%d3
+	subq.w #1,%d4
+	jbmi 5f
+	or.w %d2,(%a0)
+	addq.l #8,%a0
+	moveq #-1,%d0
+	jbra 4f
+3:	move.w %d0,(%a0)
+	addq.l #8,%a0
+4:	dbra %d4,3b
+	or.w %d3,(%a0)
+9:	rts
+5:	and.w %d3,%d2
+	or.w %d2,(%a0)
+	rts
+NLM:	.dc.w 0xffff,0x7fff,0x3fff,0x1fff,0x0fff,0x07ff,0x03ff,0x01ff,0x00ff,0x007f,0x003f,0x001f,0x000f,0x0007,0x0003,0x0001
+NRM:	.dc.w 0x8000,0xc000,0xe000,0xf000,0xf800,0xfc00,0xfe00,0xff00,0xff80,0xffc0,0xffe0,0xfff0,0xfff8,0xfffc,0xfffe,0xffff
+| ---- forked road line (hook 5074): d0.w = low byte index of the edge words
+NFORK:	tst.b NDRV
+	bne.s 1f
+	NCALL NBEGIN
+1:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	lea 0x7a00-0x8000(%a5),%a2
+	and.w #255,%d0
+	adda.w %d0,%a2
+	move.b 0x4ea1-0x8000(%a5),1(%a6)
+	move.b 0x4ea2-0x8000(%a5),(%a6)
+	move.w (%a6),%d0
+	jbsr WSOF
+	move.l %a4,%d5
+	sub.l #WS,%d5
+	jbmi 9f
+	lsr.w #4,%d5
+	cmp.w #128,%d5
+	jbcc 9f
+	move.w %d5,NY
+	btst #0,8(%a6)
+	sne %d3
+	tst.b 0x4ead-0x8000(%a5)
+	jbne 2f
+	move.b 0x4eb7-0x8000(%a5),%d6
+	move.b 0x4ebe-0x8000(%a5),%d7
+	tst.b %d3
+	jbeq 3f
+	move.b 0x4eb9-0x8000(%a5),%d7
+	jbra 3f
+2:	move.b 0x4ec6-0x8000(%a5),%d7
+	move.b 0x4ecd-0x8000(%a5),%d6
+	tst.b %d3
+	jbeq 3f
+	move.b 0x4ec8-0x8000(%a5),%d6
+3:	cmp.w NYMIN,%d5
+	jbcc 1f
+	move.w %d5,NYMIN
+1:	lea NKEY,%a0
+	lsl.w #2,%d5
+	adda.w %d5,%a0
+	move.b %d6,(%a0)+
+	move.b %d7,(%a0)+
+	lea 0xd700-0x8000(%a5),%a1
+	moveq #0,%d0
+	move.b 0x4f93-0x8000(%a5),%d0
+	move.b 2(%a1,%d0.w),(%a0)
+	jbsr NROW
+	jbsr NCLRL
+	move.w 0x300(%a2),%d0
+	rol.w #8,%d0
+	move.w 0x500(%a2),%d4
+	rol.w #8,%d4
+	jbsr NSPAN2
+	move.w (%a2),%d0
+	rol.w #8,%d0
+	move.w 0x200(%a2),%d4
+	rol.w #8,%d4
+	jbsr NSPAN2
+	tst.b 0x4ead-0x8000(%a5)
+	jbeq 9f
+	move.w 0x100(%a2),%d0
+	jbsr NLANE
+6:	move.w 0x400(%a2),%d0
+	jbsr NLANE
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+| ---------------------------------------------------------------- background
+| placeholder background from the stage's own hills: 24 lines, 768 + 320 pixels, 4 planes
+BGW = 768
+BGB = (BGW+336)/2
+NBGMK:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	st NBGOK
+	lea 0x59ab-0x8000(%a5),%a2
+	lea NBG+23*BGB,%a3		| the game stores the lowest row first
+	lea NTB,%a4
+	moveq #23,%d7
+1:	moveq #0,%d6			| source column
+	movea.l %a3,%a1
+	move.w #BGB/4-1,%d5		| 8 pixels at a time
+	moveq #0,%d4
+2:	moveq #0,%d0
+	move.b (%a2,%d6.w),%d0
+	lsl.w #2,%d0
+	move.l (%a4,%d0.w),%d1
+	lsl.l #4,%d1
+	addq.w #1,%d6
+	moveq #0,%d0
+	move.b (%a2,%d6.w),%d0
+	lsl.w #2,%d0
+	or.l (%a4,%d0.w),%d1
+	addq.w #1,%d6
+	cmp.w #22,%d6
+	jbne 3f
+	moveq #0,%d6
+3:	movep.l %d1,0(%a1)
+	addq.l #1,%a1
+	not.b %d4
+	jbne 4f
+	addq.l #6,%a1
+4:	dbra %d5,2b
+	lea 22(%a2),%a2
+	lea -BGB(%a3),%a3
+	dbra %d7,1b
+	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+| hills (hook 4d11): d0 = playfield line of the lowest row, d1 = its row, d2 = rows, d3 = first column's offset 0..21
+NHILL:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	tst.b NBGOK
+	jbne 1f
+	jbsr NBGMK
+1:	| turn the wrapped offset into a heading
+	move.w %d3,%d4
+	sub.w NBO,%d4
+	move.w %d3,NBO
+	cmp.w #11,%d4
+	jble 1f
+	sub.w #22,%d4
+1:	cmp.w #-11,%d4
+	jbge 1f
+	add.w #22,%d4
+1:	lsl.w #2,%d4
+	add.w NBX,%d4
+	jbpl 1f
+	add.w #BGW,%d4
+1:	cmp.w #BGW,%d4
+	jblt 1f
+	sub.w #BGW,%d4
+1:	move.w %d4,NBX
+	sub.w #32,%d4			| the game's window starts 32 pixels in
+	jbpl 1f
+	add.w #BGW,%d4
+1:	neg.w %d1
+	add.w #24,%d1
+	sub.w %d2,%d1			| bitmap row of the top line
+	| d2 rows ending at line d0
+	add.w #SKYL,%d0
+	sub.w %d2,%d0
+	addq.w #1,%d0			| top line
+	lea NBG,%a0
+	mulu #BGB,%d1
+	adda.l %d1,%a0
+	move.w %d4,%d5
+	lsr.w #4,%d5
+	lsl.w #3,%d5
+	adda.w %d5,%a0
+	and.w #15,%d4
+	neg.w %d4
+	and.w #15,%d4
+	jbne 2f
+	subq.l #8,%a0			| no shift: the extra first word is not used
+2:	movea.l NSCR,%a1
+	move.w %d0,%d3
+	mulu #160,%d3
+	adda.l %d3,%a1
+	moveq #-1,%d3
+	move.l %d3,B_EM1.w
+	move.w %d3,B_EM3.w
+	move.w #8,B_SXI.w
+	move.w #8,B_DXI.w
+	move.w #BGB-20*8,B_SYI.w
+	move.w #8,B_DYI.w
+	or.b #0x80,%d4			| first source word is preloaded
+	move.b %d4,B_SKW.w
+	moveq #3,%d6
+3:	move.l %a0,B_SRC.w
+	move.l %a1,B_DST.w
+	move.w #20,B_XC.w
+	move.w %d2,B_YC.w
+	move.w #0x0203,B_HOP.w
+	BGO
+	addq.l #2,%a0
+	addq.l #2,%a1
+	dbra %d6,3b
+	cmp.w #SKL,%d0
+	jbge 9f
+	move.w %d2,%d3
+	move.w %d0,%d2
+	moveq #0,%d0
+	moveq #20,%d1
+	jbsr NMARK
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+| sky (hook 4d4f): d0.b = CPC colour, d1 = playfield line of its lowest line
+NSKY:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	movea.l NBUF,%a4
+	moveq #5,%d4
+	cmp.b #0xc0,%d0
+	jbne 1f
+	moveq #0,%d4
+1:	add.w #SKYL+1,%d1		| number of sky lines
+	move.w %d1,%d3
+	move.w 2(%a4),%d2
+	cmp.b 1(%a4),%d4
+	jbeq 2f
+	moveq #0,%d2			| all of it
+	lea TSD,%a0
+	moveq #SKL-1,%d0
+3:	move.l #ALLG,(%a0)+
+	dbra %d0,3b
+2:	move.b %d4,1(%a4)
+	move.w %d3,2(%a4)
+	sub.w %d2,%d3
+	moveq #0,%d0
+	moveq #20,%d1
+	moveq #15,%d5
+	jbsr NFILL
+	cmp.w #SKL,%d2
+	jbge 4f
+	tst.w %d3
+	jble 4f
+	jbsr NMARK
+4:	| ground that was sky or hills last time
+	move.w NYMIN,%d2
+	add.w #SKYL,%d2
+	move.w 4(%a4),%d3
+	move.w %d2,4(%a4)
+	sub.w %d2,%d3
+	moveq #12,%d4
+	moveq #12,%d5
+	jbsr NFILL
+	st (%a4)			| buffer is good
+	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+| ---------------------------------------------------------------- sprites
+| NS_X left edge (screen), NS_B screen line of row 0 (the lowest), NS_SRC cpc address, NS_W bytes per row, NS_H rows,
+| NS_M bit 0 mirrored, bit 7 upside down, NS_C lowest line that may be drawn
+NSPR:	| find it among the converted ones
+	move.w NS_SRC,%d0
+	moveq #0,%d1
+	move.b NS_W+1,%d1
+	lsl.w #8,%d1
+	move.b NS_M,%d1
+	and.b #1,%d1
+	move.w %d0,%d2
+	add.w %d1,%d2
+	ror.b #1,%d2
+	add.w NS_H,%d2
+	and.w #1023,%d2
+	mulu #12,%d2
+	lea NHASH,%a0
+	adda.w %d2,%a0
+1:	tst.w (%a0)
+	jbeq 3f
+	cmp.w (%a0),%d0
+	jbne 2f
+	cmp.w 2(%a0),%d1
+	jbne 2f
+	move.w NS_H,%d2
+	cmp.w 4(%a0),%d2
+	jbeq 4f
+2:	lea 12(%a0),%a0
+	cmpa.l #NHASH+1024*12,%a0
+	jbcs 1b
+	lea NHASH,%a0
+	jbra 1b
+3:	jbsr NCONV
+4:	move.l %a0,NS_SL
+	move.l 8(%a0),NS_P
+	jbra NBLIT
+| new sprite: a0 = free slot, d0/d1 = key
+NCONV:	move.l %a0,-(%sp)
+	move.w NS_W,%d2
+	addq.w #3,%d2
+	lsr.w #2,%d2
+	addq.w #1,%d2			| words, one of them blank
+	mulu #10,%d2
+	move.w %d2,%d3
+	mulu NS_H,%d3			| bytes
+	move.l NHP,%d4
+	add.l %d3,%d4
+	cmp.l #NHEND,%d4
+	jbcs 1f
+	jbsr NFLUSH			| full: start again
+	move.l NHP,%d4
+	add.l %d3,%d4
+	st NBGOK
+1:	movea.l NHP,%a1
+	move.l %d4,NHP
+	movea.l (%sp),%a0
+	move.w %d0,(%a0)
+	move.w %d1,2(%a0)
+	move.w NS_H,4(%a0)
+	move.l %a1,8(%a0)
+	clr.l NS_OR
+	movea.l %d4,%a1			| write from the last row up, as the source runs bottom to top
+	suba.w %d2,%a1
+	move.w %d2,NCRB
+	move.l %a5,%d4
+	move.w %d0,%d4
+	movea.l %d4,%a2			| source
+	lea NTB,%a3
+	lea NTM,%a4
+	move.w NS_H,NCNT
+NCR:	move.l %a1,-(%sp)
+	move.w NS_W,%d7			| bytes left
+	movea.l %a2,%a0
+	btst #0,NS_M
+	jbeq 1f
+	adda.w %d7,%a0
+1:
+NCW:	moveq #0,%d4			| four CPC bytes -> one word of mask and planes
+	moveq #-1,%d5
+	moveq #0,%d6			| planes, left half
+	moveq #3,%d3
+2:	lsl.w #4,%d5
+	lsl.l #4,%d4
+	tst.w %d7
+	jbgt 3f
+	or.b #15,%d5
+	jbra 5f
+3:	subq.w #1,%d7
+	moveq #0,%d0
+	btst #0,NS_M
+	jbeq 4f
+	move.b -(%a0),%d0
+	lea 0x8600-0x8000(%a5),%a6
+	move.b (%a6,%d0.w),%d0
+	jbra 41f
+4:	move.b (%a0)+,%d0
+41:	or.b (%a4,%d0.w),%d5
+	lsl.w #2,%d0
+	or.l (%a3,%d0.w),%d4
+5:	cmp.w #2,%d3
+	jbne 6f
+	move.l %d4,%d6
+	moveq #0,%d4
+6:	dbra %d3,2b
+	move.w %d5,(%a1)+
+	or.l %d6,NS_OR
+	or.l %d4,NS_OR
+	movep.l %d6,0(%a1)
+	movep.l %d4,1(%a1)
+	addq.l #8,%a1
+	tst.w %d7
+	jbgt NCW
+	move.w #-1,(%a1)+		| blank word
+	clr.l (%a1)+
+	clr.l (%a1)+
+	movea.l (%sp)+,%a1
+	suba.w NCRB,%a1
+	adda.w NS_W,%a2
+	subq.w #1,NCNT
+	jbne NCR
+	lea ST,%a6
+	movea.l (%sp)+,%a0
+	lea NS_OR,%a1			| which planes have any colour: bit 3 = plane 0
+	moveq #0,%d4
+	moveq #3,%d5
+1:	tst.b (%a1)+
+	beq.s 2f
+	bset %d5,%d4
+2:	dbra %d5,1b
+	move.b %d4,6(%a0)
+	rts
+| ---- the 8 passes: for each plane, cut the shape out, then put the colour in
+NBLIT:	move.w NS_W,%d7
+	addq.w #3,%d7
+	lsr.w #2,%d7			| W: words of picture
+	move.w %d7,%d6
+	addq.w #1,%d6
+	mulu #10,%d6			| bytes per row
+	| lines
+	move.w NS_B,%d0			| line of the lowest row
+	move.w %d0,%d1
+	sub.w NS_H,%d1
+	addq.w #1,%d1			| top line
+	move.w NS_C,%d2
+	cmp.w %d2,%d0
+	jble 1f
+	move.w %d2,%d0
+1:	moveq #0,%d3			| rows skipped at the top
+	tst.w %d1
+	jbpl 1f
+	move.w %d1,%d3
+	neg.w %d3
+	moveq #0,%d1
+1:	move.w %d0,%d4
+	sub.w %d1,%d4
+	addq.w #1,%d4			| lines
+	jble 9f
+	movea.l NS_P,%a0
+	move.w %d6,%d5
+	tst.b NS_M
+	jbpl 1f
+	neg.w %d5			| upside down: start at the other end
+	move.w NS_H,%d2
+	subq.w #1,%d2
+	sub.w %d3,%d2
+	move.w %d2,%d3
+1:	mulu %d6,%d3
+	adda.l %d3,%a0
+	move.w %d5,NCRB			| signed row step
+	| columns
+	move.w NS_X,%d0
+	move.w %d0,%d2
+	and.w #15,%d2			| shift
+	asr.w #4,%d0			| c0
+	move.w NS_W,%d3
+	lsl.w #2,%d3
+	add.w NS_X,%d3
+	subq.w #1,%d3			| last pixel
+	moveq #15,%d5
+	and.w %d3,%d5
+	add.w %d5,%d5
+	lea NRM,%a1
+	move.w (%a1,%d5.w),NEM3
+	asr.w #4,%d3			| c1
+	cmp.w #20,%d0
+	jbge 9f
+	tst.w %d3
+	jbmi 9f
+	moveq #-1,%d5			| masks
+	lsr.w %d2,%d5
+	move.w %d5,NEM1
+	move.b %d2,NSKW
+	tst.w %d0
+	jbpl 2f
+	| cut off on the left
+	move.w #-1,NEM1
+	neg.w %d0
+	tst.w %d2
+	jbeq 1f
+	subq.w #1,%d0
+	bset #7,NSKW
+1:	mulu #10,%d0
+	adda.w %d0,%a0
+	moveq #0,%d0
+2:	cmp.w #19,%d3
+	jble 2f
+	move.w #-1,NEM3
+	moveq #19,%d3
+2:	sub.w %d0,%d3
+	addq.w #1,%d3			| destination words
+	cmp.w #1,%d3
+	jbne 2f
+	move.w NEM3,%d5
+	and.w %d5,NEM1
+2:	| touched rectangle: column d0, words d3, line d1, lines d4
+	movem.l %d1/%d3-%d4,-(%sp)
+	move.w %d1,%d2
+	move.w %d3,%d1
+	move.w %d4,%d3
+	jbsr NRECT
+	movem.l (%sp)+,%d1/%d3-%d4
+	movea.l NSCR,%a1
+	mulu #160,%d1
+	adda.l %d1,%a1
+	lsl.w #3,%d0
+	adda.w %d0,%a1
+	move.w NEM1,B_EM1.w
+	move.w #-1,B_EM2.w
+	move.w NEM3,B_EM3.w
+	move.w #10,B_SXI.w
+	move.w #8,B_DXI.w
+	move.w %d3,%d0
+	subq.w #1,%d0
+	move.w %d0,%d2
+	lsl.w #3,%d2
+	neg.w %d2
+	add.w #160,%d2
+	move.w %d2,B_DYI.w
+	btst #7,NSKW			| source words read per line
+	jbeq 1f
+	addq.w #1,%d0
+1:	mulu #10,%d0
+	move.w NCRB,%d2
+	sub.w %d0,%d2
+	move.w %d2,B_SYI.w
+	move.b NSKW,B_SKW.w
+	lea 2(%a0),%a2			| colour planes
+	moveq #3,%d7
+	move.l %a0,NS_MA
+3:	move.l NS_MA,B_SRC.w
+	move.l %a1,B_DST.w
+	move.w %d3,B_XC.w
+	move.w %d4,B_YC.w
+	move.w #0x0201,B_HOP.w		| screen AND mask
+	BGO
+	movea.l NS_SL,%a0
+	btst %d7,6(%a0)
+	beq.s 4f
+	move.l %a2,B_SRC.w
+	move.l %a1,B_DST.w
+	move.w %d3,B_XC.w
+	move.w %d4,B_YC.w
+	move.w #0x0207,B_HOP.w		| screen OR colour
+	BGO
+4:	addq.l #2,%a2
+	addq.l #2,%a1
+	dbra %d7,3b
+9:	rts
+| hook 276c. HL -> height, B column, C bytes skipped, E bytes per row, A' visible bytes, IY segment
+NOBJ:	movem.l %d0-%d7/%a0-%a5,-(%sp)
+	movea.l %d3,%a0
+	moveq #0,%d5
+	move.b (%a0),%d5
+	jbeq 9f
+	move.w %d5,NS_H
+	move.b -1(%a0),%d7
+	and.b #1,%d7
+	moveq #0,%d6
+	move.b %d2,%d6
+	move.w %d6,NS_W
+	| left edge
+	move.w %d1,(%a6)
+	moveq #0,%d0
+	move.b (%a6),%d0		| B
+	moveq #0,%d4
+	move.b %d1,%d4			| C
+	tst.b %d7
+	jbeq 1f
+	| mirrored: C counts what is hidden on the right; anything else missing is on the left
+	move.w %d6,%d4
+	moveq #0,%d3
+	move.b 8(%a6),%d3
+	sub.w %d3,%d4
+	tst.w %d0
+	jbne 2f
+1:	sub.w %d4,%d0
+2:	lsl.w #2,%d0
+	moveq #3,%d3
+	and.b NFRAC,%d3
+	add.w %d3,%d0
+	moveq #32,%d3
+	tst.b SMODE
+	jbeq 3f
+	moveq #0,%d3
+	cmp.b #1,SMODE
+	jbeq 3f
+	moveq #64,%d3
+3:	add.w %d3,%d0
+	move.w %d0,NS_X
+	st DRAWN
+	tst.b SMODE			| the extra passes are for what the first one could not show
+	jbeq 4f
+	cmp.b #1,SMODE
+	jbne 3f
+	cmp.w #32,%d0
+	jbge 9f
+	jbra 4f
+3:	move.w NS_W,%d3
+	lsl.w #2,%d3
+	add.w %d0,%d3
+	cmp.w #288,%d3
+	jble 9f
+4:
+	move.b 1(%a0),1(%a6)
+	move.b 2(%a0),(%a6)
+	move.w (%a6),NS_SRC
+	| height above the ground
+	move.b 0x276d-0x8000(%a5),%d4
+	ext.w %d4
+	jbmi 1f
+	cmp.w #32,%d4
+	jblt 1f
+	sub.w #256,%d4
+1:	moveq #0,%d0
+	move.b 0x35(%a3),%d0
+	add.w #SKYL,%d0
+	move.w %d0,NS_C
+	moveq #0,%d0
+	move.b (%a3),%d0
+	add.w #SKYL,%d0
+	move.w %d0,%d3
+	add.w %d4,%d0
+	move.w %d0,NS_B
+	move.b 0x27f5-0x8000(%a5),%d4
+	jbeq 7f
+	cmp.b #1,%d4
+	jbeq 6f
+	| repeated piece up to the full height
+	tst.b TDONE
+	jbne 9f
+	st TDONE
+	move.b %d7,NS_M
+	sub.w TEXTN,%d3			| last line above it
+4:	move.w NS_B,%d0
+	sub.w %d3,%d0			| rows still to do
+	jble 9f
+	cmp.w NS_H,%d0
+	jbge 5f
+	move.w %d3,-(%sp)
+	jbsr NPART
+	move.w (%sp)+,%d3
+	jbra 9f
+5:	move.w %d3,-(%sp)
+	jbsr NSPR
+	move.w (%sp)+,%d3
+	move.w NS_H,%d0
+	sub.w %d0,NS_B
+	jbra 4b
+6:	or.b #0x80,%d7
+7:	move.b %d7,NS_M
+	jbsr NSPR
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a5
+	rts
+| only the lowest d0 rows of the piece
+NPART:	move.w NS_H,-(%sp)
+	move.w %d0,NS_H
+	jbsr NSPR
+	move.w (%sp)+,NS_H
+	rts
+| hook 2860: fixed sprite. NS_* already set by the hook except position: d0 = x (game), d1 = playfield line of the lowest row
+NFIX:	movem.l %d0-%d7/%a0-%a5,-(%sp)
+	and.w #255,%d0
+	add.w #32,%d0
+	move.w %d0,NS_X
+	and.w #255,%d1
+	add.w #SKYL,%d1
+	move.w %d1,NS_B
+	move.w #199,NS_C
+	jbsr NSPR
+	movem.l (%sp)+,%d0-%d7/%a0-%a5
+	rts
+| ---------------------------------------------------------------- flat pieces
+| line d2 (screen), pixels d0..d1-1, CPC colour byte d3. all kept but d4
+NHF:	movem.l %d0-%d3/%d5-%d7/%a0-%a1,-(%sp)
+	cmp.w #200,%d2
+	jbcc 9f
+	tst.w %d0
+	jbpl 1f
+	moveq #0,%d0
+1:	cmp.w #320,%d1
+	jble 1f
+	move.w #320,%d1
+1:	cmp.w %d0,%d1
+	jble 9f
+	and.w #255,%d3
+	lsl.w #2,%d3
+	lea NTB,%a0
+	move.l (%a0,%d3.w),%d6
+	move.l %d6,%d7
+	lsl.l #4,%d7
+	or.l %d6,%d7			| a byte per plane
+	lea NPAT,%a0
+	movep.l %d7,0(%a0)
+	movep.l %d7,1(%a0)
+	movem.l (%a0),%d6-%d7
+	movea.l NSCR,%a1
+	mulu #160,%d2
+	adda.l %d2,%a1
+	subq.w #1,%d1
+	move.w %d0,%d2
+	lsr.w #4,%d2
+	move.w %d1,%d3
+	lsr.w #4,%d3
+	sub.w %d2,%d3
+	lsl.w #3,%d2
+	adda.w %d2,%a1
+	and.w #15,%d0
+	and.w #15,%d1
+	add.w %d0,%d0
+	add.w %d1,%d1
+	lea NLM(%pc),%a0
+	move.w (%a0,%d0.w),%d0
+	move.w 32(%a0,%d1.w),%d1
+	tst.w %d3
+	jbne 2f
+	and.w %d1,%d0
+	jbsr 6f
+	jbra 9f
+2:	jbsr 6f
+	jbra 4f
+3:	move.l %d6,(%a1)+
+	move.l %d7,(%a1)+
+4:	subq.w #1,%d3
+	jbne 3b
+	move.w %d1,%d0
+	jbsr 6f
+9:	movem.l (%sp)+,%d0-%d3/%d5-%d7/%a0-%a1
+	rts
+6:	move.w %d0,%d2			| one word group through mask d0
+	swap %d0
+	move.w %d2,%d0
+	move.l %d6,%d2
+	and.l %d0,%d2
+	move.l %d7,%d4
+	and.l %d0,%d4
+	not.l %d0
+	and.l %d0,(%a1)
+	or.l %d2,(%a1)+
+	and.l %d0,(%a1)
+	or.l %d4,(%a1)+
+	rts
+| gantry bar (hook 2508)
+NBAR:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	movea.l %d3,%a0
+	moveq #0,%d5
+	move.b (%a0)+,%d5
+	jbeq 9f
+	moveq #0,%d2
+	move.b 0x35(%a3),%d2
+	move.b 0x250c-0x8000(%a5),%d0
+	ext.w %d0
+	sub.w %d0,%d2
+	add.w #SKYL,%d2
+	move.b (%a0)+,1(%a6)
+	move.b (%a0),(%a6)
+	move.l %a5,%d0
+	move.w (%a6),%d0
+	movea.l %d0,%a4
+	moveq #0,%d6
+	move.b %d1,%d6
+	moveq #0,%d0
+	move.b 0x253c-0x8000(%a5),%d0
+	lsr.w #1,%d0
+	moveq #64,%d1
+	sub.w %d0,%d1
+	jble 9f
+	move.w %d6,%d0
+	add.w %d0,%d1
+	moveq #8,%d3
+	tst.b SMODE
+	jbeq 1f
+	moveq #0,%d3
+	cmp.b #1,SMODE
+	jbeq 1f
+	moveq #16,%d3
+1:	add.w %d3,%d0
+	add.w %d3,%d1
+	lsl.w #2,%d0
+	lsl.w #2,%d1
+	movem.l %d0-%d3,-(%sp)
+	sub.w %d5,%d2
+	addq.w #1,%d2
+	move.w %d5,%d3
+	jbsr NRPX
+	movem.l (%sp)+,%d0-%d3
+	subq.w #1,%d5
+2:	move.b (%a4)+,%d3
+	tst.w %d2
+	jbmi 9f
+	jbsr NHF
+	subq.w #1,%d2
+	dbra %d5,2b
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+| remember a rectangle given in pixels: d0..d1, line d2, d3 lines. changed
+NRPX:	tst.w %d2
+	jbpl 1f
+	add.w %d2,%d3
+	moveq #0,%d2
+1:	tst.w %d3
+	jble 9f
+	tst.w %d0
+	jbpl 1f
+	moveq #0,%d0
+1:	cmp.w #320,%d1
+	jble 1f
+	move.w #320,%d1
+1:	cmp.w %d0,%d1
+	jble 9f
+	subq.w #1,%d1
+	lsr.w #4,%d0
+	lsr.w #4,%d1
+	sub.w %d0,%d1
+	addq.w #1,%d1
+	jbra NRECT
+9:	rts
+| tunnel mouth (hook 4608): d0.b = lines of wall above the crest, B = hidden lines
+NTUN:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	move.b %d0,%d7
+	ext.w %d7			| H: side walls
+	move.w %d1,(%a6)
+	move.b (%a6),%d6
+	add.b %d0,%d6
+	lsr.b #1,%d6
+	move.b %d6,%d4
+	lsr.b #2,%d4
+	sub.b %d4,%d6
+	and.w #255,%d6
+	add.w %d7,%d6			| top of the lintel
+	moveq #0,%d2
+	move.b 0x35(%a3),%d2
+	add.w #SKYL,%d2
+	moveq #0,%d0
+	move.b 0x4b(%a3),%d0
+	subq.b #2,%d0
+	add.b %d0,%d0
+	not.b %d0
+	subq.b #1,%d0
+	lea 0x7a00-0x8000(%a5),%a0
+	adda.w %d0,%a0
+	move.w (%a0),%d4
+	rol.w #8,%d4
+	add.w #32,%d4
+	move.w %d4,a_L
+	move.w 0x300(%a0),%d4
+	rol.w #8,%d4
+	add.w #36,%d4
+	move.w %d4,a_R
+	move.w #0xf0,a_S
+	move.b 0x46e1-0x8000(%a5),%d0
+	jbeq 1f
+	move.w #0xc0,a_S
+	subq.b #1,%d0
+	jbeq 1f
+	move.w #-1,a_S
+1:	movem.l %d2,-(%sp)
+	move.w %d2,%d3
+	addq.w #1,%d3
+	moveq #0,%d0
+	move.w #320,%d1
+	moveq #0,%d2
+	jbsr NRPX
+	movem.l (%sp)+,%d2
+	moveq #0,%d5
+	move.b 0x4619-0x8000(%a5),%d3
+2:	cmp.w %d7,%d5
+	jbge 3f
+	moveq #0,%d0
+	move.w a_L,%d1
+	jbsr NHF
+	move.w a_R,%d0
+	move.w #320,%d1
+	jbsr NHF
+	jbra 5f
+3:	moveq #0,%d0
+	move.w #320,%d1
+	cmp.w %d6,%d5
+	jblt 4f
+	move.w a_S,%d3
+	jbmi 9f
+	| the rest in one go
+	moveq #5,%d4
+	cmp.b #0xc0,%d3
+	jbne 6f
+	moveq #0,%d4
+6:	move.w %d2,%d3
+	addq.w #1,%d3
+	moveq #0,%d0
+	moveq #20,%d1
+	moveq #0,%d2
+	moveq #15,%d5
+	jbsr NFILL
+	jbra 9f
+4:	jbsr NHF
+5:	addq.w #1,%d5
+	subq.w #1,%d2
+	jbpl 2b
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+| damage bar beside the car being rammed (hook 14f9)
+NDMG:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	move.w #SKYL+88,%d2
+	moveq #0,%d5
+	move.b 0x1768-0x8000(%a5),%d5	| hits
+	move.w %d5,%d6
+	move.w %d5,%d7
+	lea 0x1553-0x8000(%a5),%a0
+1:	subq.w #5,%d7
+	jbmi 2f
+	addq.l #2,%a0
+	jbra 1b
+2:	move.b (%a0),%d7
+	moveq #40,%d0
+	moveq #48,%d1
+	movem.l %d0-%d3,-(%sp)
+	sub.w #61,%d2
+	moveq #62,%d3
+	jbsr NRPX
+	movem.l (%sp)+,%d0-%d3
+	moveq #61,%d4
+	move.w %d4,NCNT
+	mulu #3,%d6
+	moveq #0,%d5
+3:	move.b #0xc0,%d3
+	cmp.w %d6,%d5
+	jbge 4f
+	move.w %d5,%d4
+	divu #3,%d4
+	swap %d4
+	tst.w %d4
+	jbeq 4f
+	move.b %d7,%d3
+4:	jbsr NHF
+	subq.w #1,%d2
+	addq.w #1,%d5
+	cmp.w #62,%d5
+	jbne 3b
+	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+| ---- one row of caption text. d4 = screen line, d1 = first CPC column, d6 = bytes; NCM/NCC = mask and colour
+NCAPR:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	cmp.w #200,%d4
+	jbcc 9f
+	movea.l NSCR,%a1
+	move.w %d4,%d0
+	mulu #160,%d0
+	adda.l %d0,%a1
+	lea NCM,%a2
+	lea NCC,%a3
+	lea TAB,%a4
+	moveq #39,%d7			| 40 x 8 pixels
+	moveq #0,%d5
+1:	move.w (%a2)+,%d0		| 1 = see-through
+	move.w (%a3)+,%d1
+	cmp.w #-1,%d0
+	jbeq 3f
+	and.l #0xc0c0,%d0
+	lsl.l #2,%d0
+	move.b (%a4,%d0.l),%d2
+	moveq #0,%d3
+	move.w %d1,%d3
+	lsl.l #2,%d3
+	move.l (%a4,%d3.l),%d3
+	and.b %d2,(%a1)
+	and.b %d2,2(%a1)
+	and.b %d2,4(%a1)
+	and.b %d2,6(%a1)
+	movep.l 0(%a1),%d2
+	or.l %d3,%d2
+	movep.l %d2,0(%a1)
+3:	addq.l #1,%a1
+	not.b %d5
+	jbne 4f
+	addq.l #6,%a1
+4:	dbra %d7,1b
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+| ---------------------------------------------------------------- end of a frame
+NEND:	| read-outs over anything that was touched
+	movem.l %d0-%d7/%a0-%a5,-(%sp)
+	movea.l NSCR,%a0
+	lea TSD,%a1
+	lea NHG,%a2
+	lea NHM,%a3
+	lea NHC,%a4
+	moveq #SKL-1,%d6
+1:	move.l (%a1),%d7
+	clr.l (%a1)+
+	and.l (%a2)+,%d7
+	jbeq 4f
+	moveq #0,%d5
+2:	tst.l %d7
+	bmi.s 21f
+	cmp.l #0x01000000,%d7
+	bcc.s 22f
+	lsl.l #8,%d7
+	add.w #16,%d5
+	bra.s 2b
+22:	add.l %d7,%d7
+	addq.w #2,%d5
+	bra.s 2b
+21:	add.l %d7,%d7
+	move.w (%a3,%d5.w),%d0
+	move.w %d0,%d1
+	swap %d0
+	move.w %d1,%d0
+	move.w %d5,%d1
+	lsl.w #2,%d1
+	movem.l (%a4,%d1.w),%d2-%d3
+	lea (%a0,%d1.w),%a5
+	and.l %d0,(%a5)
+	or.l %d2,(%a5)+
+	and.l %d0,(%a5)
+	or.l %d3,(%a5)
+3:	addq.w #2,%d5
+	tst.l %d7
+	jbne 2b
+4:	lea 160(%a0),%a0
+	lea 40(%a3),%a3
+	lea 160(%a4),%a4
+	dbra %d6,1b
+	| colour changes for Timer B: count, then four colours; colours of a line are its three CPC bytes
+	lea NBND0,%a0
+	tst.w CUR
+	jbeq 1f
+	lea NBND1,%a0
+1:	move.l %a0,NBNEW
+	lea NKEY,%a1
+	move.w NYMIN,%d0
+	move.w %d0,%d1
+	lsl.w #2,%d1
+	adda.w %d1,%a1
+	lea NMIX,%a2
+	add.w #SKYL,%d0			| screen line
+	moveq #0,%d6			| line of the last change
+	moveq #0,%d5
+	moveq #0,%d7			| last colours, none
+	moveq #0,%d4
+2:	cmp.w #200,%d0
+	jbcc 6f
+	moveq #0,%d1
+	move.b (%a1)+,%d1
+	add.w %d1,%d1
+	move.w (%a2,%d1.w),%d2
+	swap %d2
+	moveq #0,%d1
+	move.b (%a1)+,%d1
+	add.w %d1,%d1
+	move.w (%a2,%d1.w),%d2		| ground, road
+	moveq #0,%d1
+	move.b (%a1),%d1
+	addq.l #2,%a1
+	add.w %d1,%d1
+	move.w (%a2,%d1.w),%d3		| kerb
+	cmp.l %d2,%d7
+	jbne 3f
+	cmp.w %d3,%d4
+	jbeq 5f
+3:	move.l %d2,%d7
+	move.w %d3,%d4
+	move.w %d0,%d1
+	sub.w %d6,%d1
+	move.w %d0,%d6
+	move.w %d1,(%a0)+
+	move.l %d2,(%a0)+
+	move.w %d3,(%a0)+
+	move.w #0xfff,(%a0)+
+5:	addq.w #1,%d0
+	jbra 2b
+6:	move.w #255,(%a0)+		| ends
+	move.w #255,10-2(%a0)
+	move.l %d7,(%a0)+
+	move.w %d4,(%a0)+
+	move.w #0xfff,(%a0)+
+	move.l #0x00ff0000,(%a0)+
+	| ask the VBL to flip
+	move.l NBNEW,NBPEND
+	jbsr NFADE
+	clr.b NDRV
+	clr.b SKYF
+	clr.w CSTKN
+	clr.b WDRAW
+	eor.w #1,CUR
+	addq.l #1,FLIPS
+	move.l NSCR,PEND
+	movem.l (%sp)+,%d0-%d7/%a0-%a5
+	rts
+| fades: the original blacks out more and more pixels; here the colours are dimmed
+NFADE:	move.w #8,%d7
+	cmp.b #2,0x1766-0x8000(%a5)
+	jbne 3f
+	move.l %a5,%d0
+	move.b 0x12fa-0x8000(%a5),1(%a6)
+	move.b 0x12fb-0x8000(%a5),(%a6)
+	move.w (%a6),%d0
+	movea.l %d0,%a0
+	moveq #15,%d1
+	moveq #0,%d7
+1:	move.b (%a0)+,%d0
+	btst #7,%d0
+	jbeq 2f
+	addq.w #1,%d7
+2:	btst #6,%d0
+	jbeq 2f
+	addq.w #1,%d7
+2:	dbra %d1,1b
+	lsr.w #2,%d7
+3:	move.w %d7,NDIM
+	lea NPAL,%a0
+	lea NPALP,%a1
+	moveq #11,%d1
+4:	move.w (%a0)+,%d0
+	jbsr NDIMC
+	move.w %d0,(%a1)+
+	dbra %d1,4b
+	cmp.w #8,%d7
+	jbeq 9f
+	movea.l NBNEW,%a0
+5:	cmp.w #255,(%a0)+
+	jbeq 9f
+	moveq #3,%d1
+6:	move.w (%a0),%d0
+	jbsr NDIMC
+	move.w %d0,(%a0)+
+	dbra %d1,6b
+	jbra 5b
+9:	rts
+NDIMC:	cmp.w #8,%d7			| d0 = STE colour times d7/8
+	jbeq 9f
+	movem.l %d1-%d5,-(%sp)
+	moveq #2,%d5
+	moveq #0,%d4
+1:	move.w %d0,%d2
+	and.w #15,%d2
+	move.w %d2,%d3
+	lsr.w #3,%d3
+	and.w #7,%d2
+	add.w %d2,%d2
+	or.w %d3,%d2
+	mulu %d7,%d2
+	lsr.w #3,%d2
+	move.w %d2,%d3
+	lsr.w #1,%d3
+	and.w #1,%d2
+	lsl.w #3,%d2
+	or.w %d3,%d2
+	or.w %d2,%d4
+	ror.w #4,%d4
+	lsr.w #4,%d0
+	dbra %d5,1b
+	ror.w #4,%d4
+	move.w %d4,%d0
+	movem.l (%sp)+,%d1-%d5
+9:	rts
+| ---------------------------------------------------------------- interrupts
+| from the VBL, when a new picture goes on display (a0,a1,d0 free)
+NVBL:	clr.b 0xfffffa1b.w		| timer B off
+	move.l NBPEND,%d0
+	jbne 1f
+	clr.l NBCUR
+	lea NPALO,%a0
+	jbra 2f
+1:	move.l %d0,NBCUR
+	clr.l NBPEND
+	lea NPALP,%a0
+2:	lea 0xffff8240.w,%a1
+	moveq #5,%d0
+3:	move.l (%a0)+,(%a1)+
+	dbra %d0,3b
+	tst.l NBCUR
+	jbne 4f
+	move.l (%a0)+,(%a1)+
+	move.l (%a0)+,(%a1)+
+4:	rts
+| every VBL: restart the list
+NVBT:	clr.b 0xfffffa1b.w
+	move.l NBCUR,%d0
+	jbeq 9f
+	movea.l %d0,%a0
+	move.w (%a0)+,%d0
+	move.b %d0,0xfffffa21.w
+	move.b #8,0xfffffa1b.w
+	move.b 8+1(%a0),0xfffffa21.w	| loaded when the first count runs out
+	move.l %a0,NBPTR
+9:	rts
+TIMB:	move.l %a0,-(%sp)
+	movea.l NBPTR,%a0
+	move.l (%a0)+,0xffff8258.w
+	move.l (%a0)+,0xffff825c.w
+	addq.l #2,%a0
+	move.l %a0,NBPTR
+	move.b 8+1(%a0),0xfffffa21.w
+	movea.l (%sp)+,%a0
+	rte
+
+| ---- before the CPC-format converter draws into a buffer that held a native picture
+NOLD:	movem.l %d0-%d1/%a0-%a1,-(%sp)
+	lea NBUF0,%a0
+	lea LINE0,%a1
+	tst.w CUR
+	beq.s 1f
+	lea NBUF1,%a0
+	lea LINE1,%a1
+1:	tst.b (%a0)
+	beq.s 9f
+	clr.b (%a0)
+	move.w #255,%d0
+2:	clr.l (%a1)+
+	dbra %d0,2b
+	lea TPM,%a0
+	moveq #SKL-1,%d0
+	move.l #ALLG,%d1
+3:	move.l %d1,(%a0)+
+	move.l %d1,(%a0)+
+	dbra %d0,3b
+9:	movem.l (%sp)+,%d0-%d1/%a0-%a1
+	rts

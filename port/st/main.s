@@ -3,6 +3,8 @@
 | ---------------------------------------------------------------------------
 WIDE = 1
 HUD = 1
+NAT = 1
+	.include "mac.s"
 	.text
 start:
 .ifndef BARE
@@ -63,6 +65,8 @@ ISSTE:
 	move.l 0x70.w,(%a0)+
 	move.l 0x118.w,(%a0)+
 	move.l 0x68.w,(%a0)+
+	move.l 0x120.w,(%a0)+
+	move.l 0x8c.w,(%a0)+
 	move.b 0xfffffa07.w,(%a0)+
 	move.b 0xfffffa09.w,(%a0)+
 	move.b 0xfffffa13.w,(%a0)+
@@ -113,7 +117,19 @@ ISSTE:
 .endif
 	bsr MKTAB
 	lea ST,%a6
+	lea WSP,%a0
+	move.l #(NHEAP-WSP)/4-1,%d0
+1:	clr.l (%a0)+
+	subq.l #1,%d0
+	bpl.s 1b
 	jbsr HINIT
+	jbsr NINIT
+.ifdef BARE
+	lea 8.w,%a0
+	moveq #9,%d0
+1:	move.l #CRASH,(%a0)+
+	dbra %d0,1b
+.endif
 	| ---- hardware
 	move.l SCR0,%d0
 	bsr SETSCR
@@ -121,14 +137,20 @@ ISSTE:
 	move.b #2,0xffff820a.w		| 50 Hz
 	clr.b 0xffff820f.w
 	clr.b 0xffff8265.w
-	clr.b 0xfffffa07.w
-	clr.b 0xfffffa13.w
+	clr.b 0xfffffa1b.w
+	move.b #1,0xfffffa07.w		| timer B
+	move.b #1,0xfffffa13.w
 	move.b #0x40,0xfffffa09.w	| keyboard only
 	move.b #0x40,0xfffffa15.w
+.ifdef BARE
+	move.b #0x40,0xfffffa17.w
+.endif
 	bclr #3,0xfffffa17.w		| automatic end of interrupt
 	move.l #VBL,0x70.w
 	move.l #KBD,0x118.w
 	move.l #HBLR,0x68.w
+	move.l #TIMB,0x120.w
+	move.l #TRAP3,0x8c.w
 	clr.b 0xffff8901.w
 	bsr YMINIT
 	lea LMC(%pc),%a0		| STE volume / tone / mixer chip
@@ -198,7 +220,9 @@ VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	beq.s 1f
 	bsr SETSCR
 	clr.l PEND
-1:	tst.b YMD
+	jbsr NVBL
+1:	jbsr NVBT
+	tst.b YMD
 	beq.s 2f
 	clr.b YMD
 	lea 0xffff8800.w,%a0
@@ -328,6 +352,9 @@ EXIT:	move.w #0x2700,%sr
 	move.l (%a0)+,0x70.w
 	move.l (%a0)+,0x118.w
 	move.l (%a0)+,0x68.w
+	clr.b 0xfffffa1b.w
+	move.l (%a0)+,0x120.w
+	move.l (%a0)+,0x8c.w
 	move.b (%a0)+,0xfffffa07.w
 	move.b (%a0)+,0xfffffa09.w
 	move.b (%a0)+,0xfffffa13.w
@@ -390,6 +417,9 @@ RESTART: lea -0x8000(%a5),%a0		| should never happen: go back to the title scree
 	lea 0x300(%a0),%sp
 	jmp L0300
 TRAPINF: .long 0
+.ifdef BARE
+CRASH:	bra.s CRASH
+.endif
 LEVCPY:	move.w #511,%d0			| both pointers odd -> make even
 	move.b (%a0)+,(%a1)+
 1:	move.l (%a0)+,(%a1)+
@@ -494,6 +524,15 @@ KEYSCAN: movem.l %d0-%d1/%a0-%a1,-(%sp)
 	.include "video.s"
 	.include "lib.s"
 	.include "z80.s"
+	.balign 2
+.ifdef HUD
+	.include "hud.s"
+.endif
+.ifdef NAT
+.ifndef NATS
+	.include "nat.s"
+.endif
+.endif
 	.balign 2
 	.include "tables.s"
 	.balign 2

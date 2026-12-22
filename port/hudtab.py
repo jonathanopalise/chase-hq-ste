@@ -14,10 +14,11 @@ o=[]
 def by(n,l):
     o.append(n+':')
     for i in range(0,len(l),16):o.append('	.byte '+','.join('0x%x'%x for x in l[i:i+16]))
-fg,co=tab((0,1),{9:2,8:9});by('HFG0',fg);by('HCO0',co)      # dashboard digits and labels: black is see-through
-fg,co=tab((2,),{10:2,5:2,4:2,15:15});by('HFG1',fg);by('HCO1',co) # message font: white is see-through
-by('HCOY',[B(*(0 if p==2 else 15 if p==15 else 7 for p in P(v))) for v in range(256)])
-by('HCOP',list(range(256)))
+NP={1:0,10:5,11:6,12:11,13:6,14:1,15:10}
+fg,co=tab((0,1),{**NP,9:2,8:9});by('HFG0',fg);by('HCO0',co)      # dashboard digits and labels: black is see-through
+fg,co=tab((2,),{10:2,5:2,4:2,15:10});by('HFG1',fg);by('HCO1',co) # message font: white is see-through
+by('HCOY',[B(*(0 if p==2 else 10 if p==15 else 7 for p in P(v))) for v in range(256)])
+by('HCOP',tab((),NP)[1])
 def ch(c):
     c&=127
     if c>=0x41:r=c-0x41

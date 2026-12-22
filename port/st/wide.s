@@ -366,7 +366,9 @@ WFADE:	movem.l %d0-%d3/%a0-%a1,-(%sp)
 	move.w (%a6),%d0
 	movea.l %d0,%a0
 .ifdef HUD
+.ifndef NAT
 	jbsr TFADE
+.endif
 .endif
 	lea WS,%a1
 	moveq #7,%d2
@@ -998,7 +1000,4 @@ XC_\a:
 	XC 363a
 	XC 31ac
 	.include "reach.s"
-.endif
-.ifdef HUD
-	.include "hud.s"
 .endif

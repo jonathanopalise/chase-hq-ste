@@ -15,4 +15,4 @@ open('s%s.ini'%shots[-1],'a').write('' if name=='quit' else 'quit 0\n')
 for k,e in enumerate(evs):
     v,act=e.split(':',1);open('e%d.ini'%k,'w').write(act.replace('+',' ')+'\n');d+='b VBL = %s :once :trace :file e%d.ini\n'%(v,k)
 open('dbg.ini','w').write(d)
-r=subprocess.run(['timeout','100','hatari','--tos','none','--machine','ste','--memsize','1','--sound','off','--fast-forward','on','--frameskips','50','--confirm-quit','off','--joy1','none','--parse','dbg.ini','W.PRG'],env=env,stdin=subprocess.DEVNULL,stdout=open('h.log','w'),stderr=subprocess.STDOUT);print('rc',r.returncode)
+r=subprocess.run(['timeout','100','hatari','--tos','none','--machine','ste','--memsize','2','--sound','off','--fast-forward','on','--frameskips','50','--confirm-quit','off','--joy1','none','--parse','dbg.ini','W.PRG'],env=env,stdin=subprocess.DEVNULL,stdout=open('h.log','w'),stderr=subprocess.STDOUT);print('rc',r.returncode)

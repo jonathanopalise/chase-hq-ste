@@ -30,11 +30,12 @@ against `port/inputs.sha256`. Controls are in [port/dist/README.TXT](port/dist/R
 | `import.sh` | Loads the game on a small emulated CPC, takes a snapshot, records its sounds, and traces it running |
 | `z80an.py`, `xlat.py`, `gen.py` | Z80 decoder, program analysis and 68000 code generator |
 | `ovr.py`, `hot.py` | Routines replaced by hand-written 68000, and hooks for the wider picture |
-| `mkvid.py` | Generates the CPC-to-STE screen converter, palette and sound tables |
+| `mkvid.py` | Generates palettes, sound tables, and the CPC-to-STE converter still used for the title and briefing screens |
 | `hudtab.py` | Layout and colours of the on-screen read-outs |
 | `joy.py` | On-screen prompts for the joystick, and the missing roof on stage 3 |
 | `st/main.s` | Start-up, interrupts, joystick, sound, exit |
-| `st/wide.s` | The extra 32 pixels each side of the road |
+| `st/nat.s` | Native drawing: two-plane road, Timer B colours, blitter sprites, background, dirty rectangles |
+| `st/wide.s` | Finds the objects that are only visible in the extra 32 pixels each side |
 | `st/hud.s` | The sky above the road, and the text drawn over it |
 
 ## Testing
@@ -44,12 +45,12 @@ replays the same input in Hatari and compares each frame. No Atari ROM is needed
 script, number of polls, random seed and settings:
 
     cd port
-    echo "a 1 900 4 X=1" | ./wmany.sh                               # exactness check
+    echo "a 1 900 4 X=1" | ./nmany.sh                               # exactness check
     ./shot.sh out1 1 900 4 "700 1500" X=1                           # screenshots at those VBLs (needs Pillow)
     ./fps.sh st 1 1500 4 X=1                                        # frame rate
 
-The exactness check leaves out the caption drawing and the new roof, and the small touch-ups the wide view makes
-inside the original picture area.
+The exactness check covers everything the game keeps in memory except the picture itself, which the STE now draws
+its own way. `cmpv.sh` puts the same game frames from two builds side by side for checking by eye.
 
 ## Credits
 

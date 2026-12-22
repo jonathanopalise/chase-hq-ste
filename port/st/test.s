@@ -1,5 +1,6 @@
 | bare self-checking harness. Entered in supervisor (debugger sets SR)
 MMUCFG = 0x0a
+	.include "mac.s"
 	.text
 start:	move.w #0x2700,%sr
 	move.b #MMUCFG,0xffff8001.w
@@ -83,15 +84,27 @@ PRES1:	addq.l #1,FLIPS
 	moveq #0,%d1
 	clr.b 0x0f11-0x300(%a0)
 	jbsr SKIPSV
-1:	add.l (%a0)+,%d1
-	rol.l #1,%d1
+1:
+.ifdef NAT
+	move.w %a0,%d3			| playfield pixels are not compared
+	bpl.s 3f
+	and.w #0x7ff,%d3
+	sub.w #0x200,%d3
+	cmp.w #0x400,%d3
+	bcc.s 3f
+	lea 16(%a0),%a0
+	bra.s 4f
+3:
+.endif
 	add.l (%a0)+,%d1
 	rol.l #1,%d1
 	add.l (%a0)+,%d1
 	rol.l #1,%d1
 	add.l (%a0)+,%d1
 	rol.l #1,%d1
-	dbra %d2,1b
+	add.l (%a0)+,%d1
+	rol.l #1,%d1
+4:	dbra %d2,1b
 	jbsr SKIPRS
 	movea.l HASHP,%a0
 	cmpa.l #HASHE,%a0
@@ -129,6 +142,15 @@ SKIPRS:	movem.l %d0/%a0-%a3,-(%sp)
 	rts
 	.include "lib.s"
 	.include "z80.s"
+	.balign 2
+.ifdef HUD
+	.include "hud.s"
+.endif
+.ifdef NAT
+.ifndef NATS
+	.include "nat.s"
+.endif
+.endif
 JTRAP:	jmp TRAP
 	.balign 2
 	.org 0x1d000

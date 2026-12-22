@@ -3,7 +3,16 @@ R=lambda n:'0x%x-0x8000(%%a5)'%n
 def wd(ad,d):  # little endian word from RAM -> d
     return '	move.b %s,1(%%a6)\n	move.b %s,(%%a6)\n	move.w (%%a6),%s'%(R(ad),R(ad+1),d)
 # ---------------------------------------------------------------- road scanlines
-MAR='''	movem.l %a2-%a3,28(%a6)
+MAR='''
+.ifdef NAT
+.ifndef NATS
+	tst.b NDRV
+	bne.s 1f
+	NCALL NBEGIN
+1:
+.endif
+.endif
+	movem.l %a2-%a3,28(%a6)
 MARST:	clr.b 26(%a6)
 	move.b 8(%a6),%d0
 	cmp.b #0x55,%d0
@@ -95,6 +104,16 @@ MARST:	clr.b 26(%a6)
 	move.w %d2,%d0
 	jbsr WSTEP
 	jbsr WSOF
+.ifdef NAT
+.ifndef NATS
+	move.l %a4,%d0
+	sub.l #WS,%d0
+	lsr.w #4,%d0
+	move.w %d0,NY
+	jbsr NLADR
+	move.l %a4,NLAD
+.endif
+.endif
 	lea 16(%a4),%a4
 	move.l %a4,WSP
 	st WDRAW
@@ -121,7 +140,17 @@ RLINE:	swap %d6
 	cmpa.l 20(%a6),%a1
 	bcc.s 1f
 	lea 0x3fc0(%a1),%a1
-1:	tst.b 1(%a2)
+1:
+.ifdef NAT
+.ifndef NATS
+	movea.l NLAD,%a4
+	jbsr NLINE
+	move.l %a4,NLAD
+	subq.w #1,NY
+.endif
+	jbra RNEXT
+.endif
+	tst.b 1(%a2)
 	bne.s RLPOS
 	moveq #0,%d4
 	move.b (%a2),%d4
@@ -226,7 +255,7 @@ RFE:	| left edge
 .ifdef WIDE
 	jbsr WROAD
 .endif
-	subq.l #2,%a2
+RNEXT:	subq.l #2,%a2
 	subq.l #2,%a3
 	subq.w #1,%d1
 	jbpl RLINE
@@ -394,6 +423,31 @@ ov(0x4d11,'''	movem.l %a2-%a3,28(%a6)
 '''+wd(0x4d21,'%d0')+'''
 	move.w %d0,%d4
 	movea.l %d4,%a3		| second source
+.ifdef NAT
+.ifndef NATS
+	movem.l %d0-%d7/%a4,-(%sp)
+	move.w {BC},(%a6)
+	moveq #0,%d4
+	move.b (%a6),%d4
+	move.w %d4,NCNT
+	move.w {DE'},%d0
+	moveq #0,%d5
+	move.w %a3,%d5
+	jbsr WSTEP
+	jbsr WSOF
+	move.l %a4,%d0
+	sub.l #WS,%d0
+	asr.l #4,%d0
+	sub.w #0x59ab,%d5
+	divu #22,%d5
+	move.w %d5,%d1
+	move.w NCNT,%d2
+	move.w 12(%a6),%d3
+	lsr.w #1,%d3
+	NCALL NHILL
+	movem.l (%sp)+,%d0-%d7/%a4
+.endif
+.endif
 	move.b '''+R(0x4d17)+''',(%a6)
 	clr.b 1(%a6)
 	move.w (%a6),%d4
@@ -407,6 +461,9 @@ ov(0x4d11,'''	movem.l %a2-%a3,28(%a6)
 	bcc.s 2f
 	add.w #0x3fc0,{DE'}
 2:
+.ifdef NAT
+	jbra 9f
+.endif
 .ifdef WIDE
 	move.l %d4,-(%sp)
 	move.w {DE'},%d0
@@ -438,7 +495,7 @@ ov(0x4d11,'''	movem.l %a2-%a3,28(%a6)
 	move.b (%a0)+,(%a1)+
 	.endr
 	movea.l %a2,%a3
-	add.w {DE},{HL}
+9:	add.w {DE},{HL}
 	subq.w #1,24(%a6)
 	bpl.w 1b
 	and.w #255,{BC}
@@ -459,6 +516,16 @@ ov(0x4d4f,'''	move.b {BC},(%a6)
 	sub.w #64,%d0
 	jbsr WSOF
 	lea 16(%a4),%a3
+.endif
+.ifdef NAT
+.ifndef NATS
+	move.l %a3,%d1
+	sub.l #WS+16,%d1
+	asr.l #4,%d1
+	move.w {DE},%d0
+	NCALL NSKY
+.endif
+	jbra 4f
 .endif
 	move.w {DE},%d0
 .ifdef HUD
@@ -503,7 +570,9 @@ ov(0x4d4f,'''	move.b {BC},(%a6)
 3:	move.l %d1,%d0
 	bra.s 1b
 4:	movem.l 28(%a6),%d1-%d3/%d5-%d7/%a2-%a3
-	move.w %a4,{HL}''',next=(0x4d6a,),use={'C','B','D','E','H','L'},de={'A','Z','S','P'})
+.ifndef NAT
+	move.w %a4,{HL}
+.endif''',next=(0x4d6a,),use={'C','B','D','E','H','L'},de={'A','Z','S','P'})
 # ---------------------------------------------------------------- edge interpolation 51d9
 ov(0x51d9,'''	move.w {BC},(%a6)
 	moveq #0,%d0
@@ -616,7 +685,7 @@ ov(0x2344,'''	movea.l {HL},%a0
 # ---------------------------------------------------------------- hooks for the wide playfield (plain equivalents otherwise)
 ALLU={'A','B','C','D','E','H','L','IX','IY',"B'","C'","D'","E'","H'","L'","A'"}
 W=lambda s:'\n.ifdef WIDE\n'+s+'\n.endif\n'
-BANK0=[0x276c,0x268e,0x2508,0x4608,0x13b2,0x28b6,0x2962,0x2a13,0x2af1,0x23d6,0x23e1,0x23c1,0x2533,0x4617,0x469f,0x46eb]
+BANK0=[0x2860,0x276c,0x268e,0x2508,0x4608,0x13b2,0x28b6,0x2962,0x2a13,0x2af1,0x23d6,0x23e1,0x23c1,0x2533,0x4617,0x469f,0x46eb]
 ov(0x2533,W('''	tst.b SMODE
 	beq.s 8f
 	jbsr WPOST
@@ -650,15 +719,15 @@ ov(0x23d6,W('	moveq #1,%d0\n	jbsr WOBJ')+'	addq.w #1,%a2',next=(0x23d8,),use=ALL
 ov(0x23e1,W('	moveq #2,%d0\n	jbsr WOBJ')+'	addq.w #1,%a2',next=(0x23e3,),use=ALLU)
 ov(0x23c1,W('	jbsr WCAR')+'	move.b '+R(0x1757)+',%d0',next=(0x23c4,),use=ALLU,de={'A'})
 ov(0x12ef,W('	jbsr WFADE')+'	move.b '+R(0x1645)+',%d0',next=(0x12f2,),de={'A'})
-ov(0x5074,W('	move.w {HL},%d0\n	jbsr WFORK')+'	subq.b #1,{HL}',next=(0x5075,),use={'H','L',"A'"},de={'Z','S','P','A'})
+ov(0x5074,W('	move.w {HL},%d0\n.ifdef NAT\n.ifndef NATS\n	jbsr NFORK\n.endif\n.else\n	jbsr WFORK\n.endif')+'	subq.b #1,{HL}',next=(0x5075,),use={'H','L',"A'"},de={'Z','S','P','A'})
 ov(0x4617,'	move.w {DE},(%a6)'+W('	moveq #0,%d0\n	move.b (%a6),%d0\n	jbsr WWALL\n	move.w {DE},(%a6)')+'	move.b {BC},1(%a6)\n	move.w (%a6),{BC}',next=(0x4618,),use={'B','C','D','E','H','L','IY'},de={'A'})
 ov(0x469f,'	jbsr WFILLR',next=(0x46d4,),use={'B','C','D','E','H','L'},de={'A','Z','S','P'})
 ov(0x46eb,'	jbsr WFILLR',next=(0x4720,),use={'B','C','D','E','H','L'},de={'A','Z','S','P'})
 HUDW=lambda s:'\n.ifdef HUD\n'+s+'\n.endif\n'
-ov(0x276c,HUDW('	jbsr TSPR')+'	move.b {DE},1(%a6)\n	move.b '+R(0x276d)+',(%a6)\n	move.w (%a6),{DE}',next=(0x276e,),use=ALLU,de=set())
+ov(0x276c,'\n.ifdef NAT\n	NCALL NOBJ\n	jbra L28b4\n.endif\n'+HUDW('	jbsr TSPR')+'	move.b {DE},1(%a6)\n	move.b '+R(0x276d)+',(%a6)\n	move.w (%a6),{DE}',next=(0x276e,0x28b4),use=ALLU,de=set())
 ov(0x268e,HUDW('	jbsr TTILE')+'	move.b %d0,(%a6)\n	move.b {BC},1(%a6)\n	move.w (%a6),{BC}',next=(0x268f,),use={'A','B','C'},de={'B'})
-ov(0x2508,HUDW('	jbsr TBAR')+'	move.b 0x35(%a3),%d0',next=(0x250b,),use=ALLU,de={'A'})
-ov(0x4608,HUDW('	jbsr TTUN')+'	move.b %d0,(%a6)\n	move.b {DE},1(%a6)\n	move.w (%a6),{DE}',next=(0x4609,),use=ALLU,de={'D'})
+ov(0x2508,'\n.ifdef NAT\n	NCALL NBAR\n.else'+HUDW('	jbsr TBAR')+'\n.endif\n'+'	move.b 0x35(%a3),%d0',next=(0x250b,),use=ALLU,de={'A'})
+ov(0x4608,'\n.ifdef NAT\n	NCALL NTUN\n.else'+HUDW('	jbsr TTUN')+'\n.endif\n'+'	move.b %d0,(%a6)\n	move.b {DE},1(%a6)\n	move.w (%a6),{DE}',next=(0x4609,),use=ALLU,de={'D'})
 ov(0x13b2,'''
 .ifdef HUD
 .ifndef WNOC
@@ -669,4 +738,25 @@ ov(0x13b2,'''
 	move.b '''+R(0x1645)+''',%d0''',next=(0x13b5,0x1404),use=ALLU,de={'A'})
 for a,f,t,rr,n in((0x1f00,'PDIRTY','	move.b #0x28,(%a6)\n	move.b {BC},1(%a6)\n	move.w (%a6),{BC}','B',2),(0x1ebc,'PDIRTY','	move.b #0x28,{BC}','C_',2),(0x1ee5,'PDIRTY','	moveq #0x28,%d0','A',2),(0x1f26,'MDIRTY','	move.b %d0,{DE}','E',1),(0x1faa,'MDIRTY','	move.w #0x99c1,{HL}','HL',3)):
     ov(a,HUDW('	st '+f)+t,next=(a+n,),use=ALLU,de={'A'} if rr=='A' else set())
+NATW=lambda s:'\n.ifdef NAT\n.ifndef NATS\n'+s+'\n.endif\n.endif\n'
+ov(0x2860,NATW('''	movem.l %d0-%d1,-(%sp)
+	move.w {HL},NS_SRC
+	moveq #0,%d0
+	move.b {DE'},%d0
+	move.w %d0,NS_W
+	move.w {BC},(%a6)
+	move.b (%a6),%d0
+	move.w %d0,NS_H
+	move.w {BC'},(%a6)
+	move.b (%a6),%d0
+	and.w #1,%d0
+	move.b %d0,NS_M
+	move.w {DE},(%a6)
+	moveq #0,%d1
+	move.b (%a6),%d1
+	move.b 1(%a6),%d0
+	NCALL NFIX
+	movem.l (%sp)+,%d0-%d1''')+'\n.ifdef NAT\n	jbra L28b4\n.endif\n	move.b {DE},%d0',next=(0x2861,0x28b4),use=ALLU,de={'A'})
+for a in(0x270e,0x274d):ov(a,NATW('	move.b %d0,NFRAC')+'	and.b #0xfc,%d0',next=(a+2,),use={'A'},de={'A'})
+ov(0x14f9,'\n.ifdef NAT\n	NCALL NDMG\n.endif\n	move.w #0x84c2,{HL}',next=(0x14fc,),use=ALLU,de={'H','L'})
 SKIP=[0x4a45,0x4a46,0x4a7b,0x4a9d,0x4abf,0x4004,0x4011,0x401b,0x4020,0x5213,0x5222,0x4d21,0x4d22]+[9782, 9783, 9900, 9901, 9796, 9763, 9764, 10093, 10285, 10299, 10300, 10302, 10229, 10296, 10297, 10310, 10311, 10418, 10419, 10590, 10591, 10767, 10768, 10989, 10990, 9484, 9532, 12778, 12794, 14180, 14217, 14223, 14226]

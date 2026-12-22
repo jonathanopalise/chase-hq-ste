@@ -11,7 +11,7 @@ p('	move.l %d1,(%a0)+','	addq.w #1,%d0','	cmp.w #256,%d0','	bne.w 1b',
 '	lea TAB,%a1','	lea NIBT,%a0','	move.w #255,%d2',
 '3:	move.l (%a0)+,%d3','	lsl.l #4,%d3','	lea NIBT,%a2','	move.w #255,%d1',
 '4:	move.l (%a2)+,%d0','	or.l %d3,%d0','	move.l %d0,(%a1)+','	dbra %d1,4b','	dbra %d2,3b','	rts')
-p('PRESENT:	movem.l %d0-%d7/%a0-%a6,-(%sp)','	| the previous frame must be on display before its predecessor is overwritten','.ifdef DEMO','	tst.l PEND','	beq.s 1f','	addq.l #1,STALLS','	move.w VBLC,%d0','.endif','1:	tst.l PEND','	bne.s 1b',
+p('PRESENT:','.ifdef NAT','	tst.b NDRV','	beq.s 1f','	move.l #NEND,NVEC','	trap #3','	rts','1:	jbsr NOLD','.endif','	movem.l %d0-%d7/%a0-%a6,-(%sp)','	| the previous frame must be on display before its predecessor is overwritten','.ifdef DEMO','	tst.l PEND','	beq.s 1f','	addq.l #1,STALLS','	move.w VBLC,%d0','.endif','1:	tst.l PEND','	bne.s 1b',
 '	jbsr HUDUP','	tst.b SKYF','	bne.s 1f','	move.w #0xc0c0,%d0','	cmp.w TSCOL,%d0','	beq.s 1f','	jbsr TSETC','1:	clr.b SKYF','	clr.w CSTKN',
 '	lea TAB,%a2','	lea TPM,%a3','	lea LINE0,%a4','	move.l SCR0,%d0','	tst.w CUR','	beq.s 2f','	addq.l #4,%a3','	lea LINE1,%a4','	move.l SCR1,%d0',
 '2:	move.l %d0,BACK','	movea.l %d0,%a1','	movem.l %a4-%a6,-(%sp)','	lea TS,%a0','	lea TSD,%a4','	moveq #SKL-1,%d6',
@@ -66,6 +66,13 @@ s=open('snap.bin','rb').read();pal=open('snap64.bin','rb').read()[131072:131072+
 ste=lambda v:((v>>1)|((v&1)<<3))
 for i,c in enumerate(pal):
     r,g,b=[ste((0,8,15)[x]) for x in hw[c&31]];t.insert(0,'PAL%d = 0x%x'%(i,r<<8|g<<4|b))
+C=[(lambda x:[(0,8,15)[k] for k in x])(hw[c&31]) for c in pal]
+C[0]=C[1]=[0,0,0]
+P2=lambda v:((v>>7&1)|(v>>3&1)<<1|(v>>5&1)<<2|(v>>1&1)<<3,(v>>6&1)|(v>>2&1)<<1|(v>>4&1)<<2|(v&1)<<3)
+S=lambda r,g,b:ste(r)<<8|ste(g)<<4|ste(b)
+t.append('NMIX:	.dc.w '+','.join('0x%x'%S(*[(a+b+1)//2 for a,b in zip(C[P2(v)[0]],C[P2(v)[1]])]) for v in range(256)))
+N=[0,14,2,3,4,5,6,7,8,9,15,12];t.append('NPAL:	.dc.w '+','.join('0x%x'%S(*C[k]) for k in N))
+O=[0,1,2,3,4,5,6,7,8,9,15,12,12,13,14,15];t.append('NPALO:	.dc.w '+','.join('0x%x'%S(*C[k]) for k in O))
 open('st/tables.s','w').write('\n'.join(t)+'\n')
 bss=[('OLDSSP',4),('SAVE',64),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('RAMB',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('SMPQ',2),('SPKT',2),('YMD',2),('YMS',6),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('NIBT',1024),('LINE0',1024),('LINE1',1024),('BSS1',0),('TAB',262144),('SCRBUF',32000*2+1024),('RAMBUF',131072),('',2048),('SSTK',0),('',1024),('USTK',4)]
 q=['\t.bss','\t.balign 4'];off=0

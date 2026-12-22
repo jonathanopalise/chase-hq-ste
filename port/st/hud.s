@@ -673,7 +673,16 @@ HBEND:	clr.b MDIRTY
 	moveq #7,%d3
 	lea TSZ(%a1),%a4
 5:	move.b %d5,(%a1)+
+.ifdef NAT
+	moveq #0,%d0
+	move.b (%a0)+,%d0
+	move.l %a0,-(%sp)
+	lea HCOP,%a0
+	move.b (%a0,%d0.w),(%a4)+
+	movea.l (%sp)+,%a0
+.else
 	move.b (%a0)+,(%a4)+
+.endif
 	dbra %d3,5b
 	lea 72(%a1),%a1
 	addq.w #1,%d6
@@ -764,7 +773,11 @@ HCOMP:	movem.l %d0-%d7/%a0-%a3,-(%sp)
 	or.b %d1,%d4
 	not.b %d4
 	move.b %d4,-2*TSZ(%a1)		| mask
+.ifdef NAT
+	moveq #0,%d0
+.else
 	and.b #0xc0,%d0
+.endif
 	and.b TSZ(%a1),%d1
 	or.b %d1,%d0
 	move.b %d0,-TSZ(%a1)		| colour
@@ -822,6 +835,9 @@ CAPT:	movem.l %d0-%d2/%d5-%d7/%a0-%a4,-(%sp)
 	jbra 2f
 5:	move.w (%a0),%d4
 2:	move.w %d4,CLINE
+.ifdef NAT
+	move.w %d4,CLINE0
+.endif
 	| start with an empty row above
 	lea CPREV,%a0
 	moveq #17,%d0
@@ -883,6 +899,60 @@ CLOOP:	movea.l CROWP,%a4
 	clr.w (%a2)
 	add.w %d6,%d6			| bytes
 	| where to
+.ifdef NAT
+.ifndef NATS
+	tst.b SKYF
+	jbeq 77f
+	move.w CLINE,%d4
+	movem.l %d1-%d3/%d6,-(%sp)
+	cmp.w CLINE0,%d4
+	bne.s 70f
+	move.w CCOL,%d0			| first row: remember the rectangle
+	addq.w #8,%d0
+	move.w %d0,%d1
+	add.w %d6,%d1
+	addq.w #1,%d1
+	lsl.w #2,%d0
+	lsl.w #2,%d1
+	move.w %d4,%d2
+	moveq #10,%d3
+	cmp.w #1,CKIND
+	beq.s 71f
+	moveq #16,%d3
+71:	jbsr NRPX
+70:	lea NCM,%a1
+	lea NCC,%a2
+	moveq #19,%d0
+72:	move.l #-1,(%a1)+
+	clr.l (%a2)+
+	dbra %d0,72b
+	move.w CCOL,%d0
+	lea NCM+8,%a1
+	adda.w %d0,%a1
+	lea NCC+8,%a2
+	adda.w %d0,%a2
+	lea CCUR+2,%a0
+	lea CPREV+2,%a3
+	lea CCLR+2,%a4
+	move.w %d6,%d5
+73:	move.b -1(%a3),%d0
+	add.b %d0,%d0
+	and.b #0xaa,%d0
+	move.b (%a3)+,%d1
+	lsr.b #1,%d1
+	and.b #0x55,%d1
+	or.b %d1,%d0
+	or.b (%a0)+,%d0
+	not.b %d0
+	move.b %d0,(%a1)+
+	move.b (%a4)+,(%a2)+
+	dbra %d5,73b
+	jbsr NCAPR
+	movem.l (%sp)+,%d1-%d3/%d6
+	jbra 8f
+77:
+.endif
+.endif
 	move.w CLINE,%d4
 	cmp.w #200,%d4
 	jbcc 8f

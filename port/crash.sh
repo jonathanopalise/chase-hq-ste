@@ -1,0 +1,1 @@
+TMO=60 bash shot.sh $1 ${2:-1} ${3:-300} ${4:-4} "9000" ${5:-X=1} | grep "vbl\|TRAP"; A=$(awk '$3=="CRASH"{print $1}' $1/t.sym); bash dbgn.sh $1 "pc = \$$A" "m \$$A 4" | cut -c1-90 | sed -n '/^> r/,/^USP/p;/history 63/,/^> e/p' | tail -${N:-45}
