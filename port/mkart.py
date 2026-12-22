@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Turns art/sheet.png into STE sprites and a palette per stage: writes st/art.s and art/preview.png.
+Colours 0-11 are chosen per stage; 12-15 belong to the road and are changed by Timer B."""
+import sys,os
+sys.path.insert(0,'art')
+import numpy as np
+from PIL import Image,ImageDraw
+from items import *
+import audit
+LEV=(84,70,58,48,40,33,27,22,17,12)      # sizes, in the units of the game's own perspective table (74 = "nearest size")
+SKY=(0,0,255)
+rgb=np.array(Image.open('art/'+SHEET).convert('RGB')).astype(int);bg=rgb[-1,-1];op=(rgb!=bg).any(2)
+def cut(b):x0,y0,x1,y1=b;return np.dstack([rgb[y0:y1,x0:x1],op[y0:y1,x0:x1]*255])
+def trim(r):
+    ys=np.nonzero(r[...,3].any(1))[0];xs=np.nonzero(r[...,3].any(0))[0];return r[ys[0]:ys[-1]+1,xs[0]:xs[-1]+1]
+def tower():
+    """two halves 4 pixels apart, with a yellow street lamp standing in front of the right one"""
+    T=cut((662,20,914,536));r,g,b,a=[T[...,i] for i in range(4)]
+    L=(a>0)&(r>b+40)&(g>b+20);L[:258]=False
+    ys,xs=np.nonzero(L&(np.arange(T.shape[1])<190));L[ys.min():ys.max()+1,182:189]|=(a[ys.min():ys.max()+1,182:189]>0)     # the pole's highlights and shading
+    for y in range(262,279):                                                                   # the lantern
+        x=[i for i in range(224,T.shape[1]) if L[y,i] or tuple(T[y,i,:3])==(247,247,247)]
+        if x:L[y,min(x):max(x)+1]=a[y,min(x):max(x)+1]>0
+    lamp=T.copy();lamp[...,3]=np.where(L,255,0)
+    t=T.copy()
+    for y,x in zip(*np.nonzero(L)):
+        if y<446:
+            s=y
+            while s>=258:s-=39
+            t[y,x]=T[s,x]
+        else:t[y,x]=T[y,x-9]
+    t=np.hstack([t[:,:120],t[:,124:]]);return trim(t),trim(lamp)
+_t=None
+def master(n):
+    global _t
+    d=ITEMS[n]
+    if 'special' in d:
+        _t=_t or tower();return _t[d['special']=='lamp']
+    return trim(cut(d['box']))
+def scale(r,w,h):
+    """area average, edges decided by coverage"""
+    import cv2
+    a=(r[...,3:4]>0).astype(np.float32);c=r[...,:3].astype(np.float32)*a
+    A=cv2.resize(a,(w,h),interpolation=cv2.INTER_AREA).reshape(h,w,1);C=cv2.resize(c,(w,h),interpolation=cv2.INTER_AREA)
+    return C/np.maximum(A,1e-3),A[...,0]>=0.42
+def scale_thin(r,w,h,PA):
+    """for poles and rails: every pixel takes the commonest palette colour under it, so the colour holds at every size"""
+    import cv2
+    a=r[...,3]>0;q=near(r[...,:3].astype(float),PA)
+    B=[cv2.resize((a&(q==i)).astype(np.float32),(w,h),interpolation=cv2.INTER_AREA).reshape(h,w) for i in range(len(PA))]
+    return np.argmax(B,0),sum(B)>=0.36
+# ---- colour: distances in OKLab
+def lab(c):
+    c=np.asarray(c,float)/255;c=np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4)
+    l=np.cbrt(c@np.array([.4122214708,.5363325363,.0514459929]));m=np.cbrt(c@np.array([.2119034982,.6806995451,.1073969566]));s=np.cbrt(c@np.array([.0883024619,.2817188376,.6299787005]))
+    return np.stack([.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s],-1)*np.array([1,1.4,1.4])
+ALL=np.array([(r*17,g*17,b*17) for r in range(16) for g in range(16) for b in range(16)]);ALAB=lab(ALL)
+CPC=[(0,0,0),(0,0,0)]+[tuple(c) for c in audit.PAL[2:]]
+near=lambda c,P:((lab(c)[...,None,:]-lab(P))**2).sum(-1).argmin(-1)
+def choose(col,w,fixed,n):
+    """weighted k-means over the STE's 4096 colours, some entries fixed"""
+    X=lab(col);F=lab(fixed);C=list(F);w=np.asarray(w,float)
+    while len(C)<n:                                      # start from whatever is worst served
+        d=((X[:,None]-np.array(C))**2).sum(-1).min(1)*w;C.append(X[d.argmax()])
+    C=np.array(C)
+    for _ in range(60):
+        k=((X[:,None]-C)**2).sum(-1).argmin(1)
+        for j in range(len(F),n):
+            s=w[k==j].sum()
+            C[j]=np.average(X[k==j],axis=0,weights=w[k==j]) if s>0 else X[(((X[:,None]-C)**2).sum(-1).min(1)*w).argmax()]
+    idx=[int(((ALAB-c)**2).sum(1).argmin()) for c in C[len(F):]]
+    return [tuple(f) for f in fixed]+[tuple(int(v) for v in ALL[i]) for i in idx]
+def centre(L,ty,left):
+    """middle and inner edge of the CPC's item, relative to the road edge position, by perspective size"""
+    m=audit.ram(L-1);W=lambda a:m[a]|m[a+1]<<8;t=W(0x5bd4 if left else 0x5bce)+7*ty;D,H=W(t),W(t+2);o=[]
+    for b in range(1,21):
+        px,_=audit.obj(m,D,H,b)
+        xs=[x for x,_ in px];o.append((m[0xfe00+b],xs and (min(xs)+max(xs)+1),2*min(xs),2*max(xs)+2))
+    return D,H,o
+def interp(o,T,i):
+    p=sorted((q[0],q[i]) for q in o);return float(np.interp(T,[a for a,_ in p],[b for _,b in p]))
+def stage(L):
+    """list of (kind, address, handler, drawing, [per size: (w,h,dxright,dxleft)])"""
+    r=[]
+    for no,n in USE.items():
+        M=master(n);H0,W0=M.shape[:2];h0=ITEMS[n]['h'];S=[]
+        for T in LEV:
+            h=max(3,round(h0*T/74));S.append((max(2,round(W0*h/H0)),h))
+        for s,ty in WHERE.get(no,()):
+            if s!=L:continue
+            for left in(False,True):
+                D,Hn,o=centre(L,ty,left);dx=[]
+                for T,(w,h) in zip(LEV,S):
+                    c=interp(o,T,1);k=min(T/74,1.1)
+                    if left:
+                        e=min(c+w/2,interp(o,T,3)+1)+8;x=e-w          # x+8 is where the CPC measures from on this side
+                    else:x=max(c-w/2,interp(o,T,2)-1)
+                    dx.append(round(x))
+                r.append(('side',D,Hn,n,left,S,dx))
+        for s,ad in ROAD.get(no,()):
+            if s==L:
+                m=audit.ram(L-1);wc=m[ad]*4;hc=m[ad+2]
+                dx=[]
+                for T,(w,h) in zip(LEV,S):
+                    k=min(range(1,21),key=lambda b:abs(m[0xfe00+b]-T));cw=m[ad+5*(min(k-1,10)>>1)]*4;dx.append(round(cw/2-w/2))
+                r.append(('road',ad,0,n,False,S,dx))
+    return r
+def hills(L):
+    m=audit.ram(L-1);from collections import Counter
+    c=Counter(p for a in range(0x59ab,0x59ab+24*22) for p in audit.P(m[a]));return c
+def main():
+    out=[];prev=[];cache={};total=0;hud={2:3,7:.5,15:.3,0:1}
+    for L in range(1,6):
+        E=stage(L);cols=[];w=[]
+        names=sorted({e[3] for e in E})
+        for n in names:                                   # the drawings, as they look scaled down
+            M=master(n);S=[e[5] for e in E if e[3]==n][0];tot=0
+            for (ww,hh),wt in((S[1],1.),(S[4],.5)):
+                c,o=scale(M,ww,hh);p=c[o];cols.append(p);w.append(np.full(len(p),wt*(3000/max(len(p),600))**.5*(1 if len(p)>400 else .6)))
+        hc=hills(L);s=sum(hc.values())
+        for p,k in hc.items():cols.append(np.array([CPC[p]],float));w.append([700*k/s])
+        for p,k in {1:1,2:.8,14:.35,15:.4,6:.1,7:.1}.items():cols.append(np.array([CPC[p]],float));w.append([1500*k])      # cars, for now
+        for p,k in hud.items():cols.append(np.array([CPC[p]],float));w.append([900*k])
+        P=choose(np.vstack(cols),np.concatenate(w),[(0,0,0),SKY,(255,255,255)],12)
+        # colour 5 must be the sky and 2 is white for the text; the rest go anywhere
+        rest=P[3:];pal=[P[0],None,P[2],None,None,P[1]]+[None]*6;it=iter(sorted(rest,key=lambda c:lab(c)[0]))
+        pal=[c if c else next(it) for c in pal]
+        PA=np.array(pal);use=[i for i in range(12) if i!=5]
+        # sprites avoid the sky colour itself unless it is really the nearest
+        pen=[0 if p<2 else int(near(np.array(CPC[p]),PA)) for p in range(16)]
+        pen[2]=2
+        def text(p,avoid):                                # text must stand out from the sky and from each other
+            q=[i for i in range(12) if i not in avoid and i!=5 and i!=0];return q[int(near(np.array(CPC[p]),PA[q]))]
+        hp=list(pen);hp[10],hp[11],hp[1]=pen[15],pen[12],pen[14]        # the text layer's own numbering, see hudtab.py
+        for p in(7,9,3,6):hp[p]=text(p,())
+        sprites={}
+        for e in E:
+            for mir in((False,True) if ITEMS[e[3]].get('mirror') else (False,)):
+                key=(e[3],mir)
+                if key in sprites:continue
+                M=master(e[3]);M=M[:,::-1] if mir else M;z=[]
+                for (ww,hh) in e[5]:
+                    if ITEMS[e[3]].get('thin'):c,o=scale_thin(M,ww,hh,PA);z.append(np.where(o,c,-1));continue
+                    c,o=scale(M,ww,hh);z.append(np.where(o,near(c,PA),-1))
+                sprites[key]=z
+        # ---- output
+        st=lambda v:((v//17)>>1)|((v//17)&1)<<3
+        out.append('	.balign 2\nAPAL%d:	.dc.w '%L+','.join('0x%x'%(st(r)<<8|st(g)<<4|st(b)) for r,g,b in pal))
+        out.append('APEN%d:	.byte '%L+','.join(map(str,pen)));out.append('AHUD%d:	.byte '%L+','.join(map(str,hp)))
+        out.append('ALST%d:'%L);ptr=[]
+        for e in E:
+            k,ad,hn,n,left,S,dx=e;mir=bool(ITEMS[n].get('mirror')) and not left       # drawn pointing right: left-hand side as it is
+            lb='AT%d_%d'%(L,len(ptr));ptr.append((lb,(n,mir),dx));out.append('	.dc.w 0x%x\n	.dc.l %s'%(ad|(0x8000 if k=='side' and not left else 0),lb))
+        out.append('	.dc.w 0')
+        for lb,key,dx in ptr:
+            out.append(lb+':');[out.append('	.dc.w %d\n	.dc.l AS%d_%s_%d'%(dx[i],L,key[0]+('m' if key[1] else ''),i)) for i in range(len(LEV))]
+        for (n,mir),z in sprites.items():
+            for i,q in enumerate(z):
+                b=pack(q);nm=n+('m' if mir else '');h=b[1]
+                if h in cache:out.append('AS%d_%s_%d = %s'%(L,nm,i,cache[h]));continue
+                cache[h]='AS%d_%s_%d'%(L,nm,i);out.append('AS%d_%s_%d:	.dc.w %s'%(L,nm,i,','.join('0x%x'%v for v in b[0])));total+=2*len(b[0])
+        prev.append((L,pal,sprites,pen));print('stage',L,'colours',' '.join('%x%x%x'%tuple(v//17 for v in c) for c in pal),'pens',pen)
+    out.append('ALEV:	.byte '+','.join(str((LEV[i]+LEV[i+1]+1)//2) for i in range(len(LEV)-1))+',0\n	.balign 2')
+    for t in('APAL','APEN','AHUD','ALST'):out.append(t+':	.dc.l '+','.join(t+str(i) for i in range(1,6)))
+    open('st/art.s','w').write('| generated by mkart.py from art/%s\n'%SHEET+'\n'.join(out)+'\n');print('sprite data',total)
+    # ---- preview
+    im=Image.new('RGB',(1500,5*250),(60,90,60));d=ImageDraw.Draw(im);y=4
+    for L,pal,sp,pen in prev:
+        for i,c in enumerate(pal):d.rectangle((4+i*22,y,24+i*22,y+18),fill=tuple(c))
+        x=4
+        for k,z in sp.items():
+            for i in(0,2,5):
+                q=z[i];v=np.zeros(q.shape+(4,),np.uint8);v[q>=0,:3]=np.array(pal)[q[q>=0]];v[q>=0,3]=255;t=Image.fromarray(v)
+                if x+t.width<1496:im.paste(t,(x,y+215-t.height),t)
+                x+=t.width+3
+        y+=248
+    im.save('art/preview.png')
+def pack(q):
+    h,w=q.shape;W=(w+15)//16;v=[w,h,0];pl=0
+    pad=np.full((h,W*16),-1);pad[:,:w]=q
+    bit=1<<np.arange(15,-1,-1)
+    for y in range(h):
+        for g in range(W):
+            r=pad[y,g*16:g*16+16];v.append(int(bit[r<0].sum()))
+            for p in range(4):
+                b=int(bit[(r>=0)&((r>>p&1)>0)].sum());v.append(b);pl|=(b>0)<<(3-p)
+    v[2]=pl;return v,hash(tuple(v))
+if __name__=='__main__':main()

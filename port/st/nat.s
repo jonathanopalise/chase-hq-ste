@@ -31,49 +31,86 @@ TRAP3:	pea 1f(%pc)
 	move.l NVEC,-(%sp)
 	rts
 1:	rte
-| ---- once: tables
+| ---- once
 NINIT:	lea NVARS,%a0
 	move.w #(NVEND-NVARS)/4-1,%d0
 1:	clr.l (%a0)+
 	dbra %d0,1b
-	| NTB: CPC byte -> 4 planes, low nibble = four STE pixels.  NTM: transparent pixels
+	moveq #1,%d0
+	| ---- a stage's own colours: d0.b = 1..5 (anything else: keep the current ones)
+NSTAGE:	movem.l %d0-%d5/%a0-%a3,-(%sp)
+	and.w #255,%d0
+	subq.w #1,%d0
+	cmp.w #5,%d0
+	jbcc 9f
+	lsl.w #2,%d0
+	lea APAL,%a0
+	move.l (%a0,%d0.w),NPALC
+	lea ALST,%a0
+	move.l (%a0,%d0.w),NLSTC
+	move.w %d0,-(%sp)
+	lea AHUD,%a0
+	movea.l (%a0,%d0.w),%a2
 	lea NTB,%a0
-	lea NTM,%a1
+	jbsr NMKT
+	lea NTB,%a0
+	lea HBT+1024,%a1
+	jbsr NMKH
+	move.w (%sp)+,%d0
+	lea APEN,%a0
+	movea.l (%a0,%d0.w),%a2
+	lea NTB,%a0
+	jbsr NMKT
+	clr.b NBUF0			| everything on both screens has to be drawn again
+	clr.b NBUF1
+	jbsr NFLUSH
+9:	movem.l (%sp)+,%d0-%d5/%a0-%a3
+	rts
+| copy a table of low halves (a0) to a1-1024, and its high halves to a1
+NMKH:	move.w #255,%d0
+1:	move.l (%a0)+,%d1
+	move.l %d1,-1024(%a1)
+	lsl.l #4,%d1
+	move.l %d1,(%a1)+
+	dbra %d0,1b
+	rts
+| a0 = table to make, a2 = colour for each CPC pen: CPC byte -> 4 planes, low nibble = four STE pixels. NTM = its see-through pixels
+NMKT:	lea NTM,%a1
 	moveq #0,%d0
-2:	moveq #0,%d2			| result
-	moveq #0,%d4			| transparent
+2:	moveq #0,%d2
+	moveq #0,%d4
 	moveq #1,%d5
 	move.w %d0,%d1
 3:	moveq #0,%d3			| pen of the left pixel
 	btst #7,%d1
-	jbeq 4f
+	beq.s 4f
 	addq.w #1,%d3
 4:	btst #3,%d1
-	jbeq 4f
+	beq.s 4f
 	addq.w #2,%d3
 4:	btst #5,%d1
-	jbeq 4f
+	beq.s 4f
 	addq.w #4,%d3
 4:	btst #1,%d1
-	jbeq 4f
+	beq.s 4f
 	addq.w #8,%d3
 4:	lsl.b #2,%d4
 	tst.w %d3
-	jbne 5f
+	bne.s 5f
 	addq.b #3,%d4
-5:	move.b NPEN(%pc,%d3.w),%d3
+5:	move.b (%a2,%d3.w),%d3
 	lsl.l #2,%d2
 	btst #0,%d3
-	jbeq 4f
+	beq.s 4f
 	or.l #0x03000000,%d2
 4:	btst #1,%d3
-	jbeq 4f
+	beq.s 4f
 	or.l #0x00030000,%d2
 4:	btst #2,%d3
-	jbeq 4f
+	beq.s 4f
 	or.l #0x00000300,%d2
 4:	btst #3,%d3
-	jbeq 4f
+	beq.s 4f
 	or.l #0x00000003,%d2
 4:	add.w %d1,%d1
 	dbra %d5,3b
@@ -81,11 +118,8 @@ NINIT:	lea NVARS,%a0
 	move.b %d4,(%a1)+
 	addq.w #1,%d0
 	cmp.w #256,%d0
-	jbne 2b
-	jbra NFLUSH
-	|      cpc pen  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
-NPEN:	.byte	0,0,2,3,4,5,6,7,8,9,5,6,11,6,1,10
-	.balign 2
+	bne.s 2b
+	rts
 | forget all converted sprites
 NFLUSH:	movem.l %d0/%a0,-(%sp)
 	lea NHASH,%a0
@@ -335,21 +369,35 @@ NHNEW:	lea TPM,%a3
 	lea ST,%a6
 	movea.l NBUF,%a4
 	rts
+NMSK:	.byte 0,3,12,15
+| d2.w = two CPC bytes -> d1 = four plane bytes, by the table whose upper half a2 points at. d2 used
+NW8:	move.w %d2,%d1
+	lsr.w #6,%d2
+	and.w #0x3fc,%d2
+	and.w #0xff,%d1
+	add.w %d1,%d1
+	add.w %d1,%d1
+	move.l %d2,-(%sp)
+	move.w %d1,%d2
+	sub.w #1024,%d2
+	move.l (%a2,%d2.w),%d1
+	move.l (%sp)+,%d2
+	or.l (%a2,%d2.w),%d1
+	rts
 | convert one group (d6 = 4 x group) of the current text line
 NHCNV:	movem.l %d0-%d2/%d4/%a2-%a3,-(%sp)
-	lea TAB,%a2
-	move.l (%a0,%d6.w),%d0		| mask
-	and.l #0xc0c0c0c0,%d0
+	move.l (%a0,%d6.w),%d0		| mask: 1 bits are see-through
 	moveq #0,%d1
-	move.w %d0,%d1
-	lsl.l #2,%d1
-	move.b (%a2,%d1.l),%d2
-	clr.w %d0
-	swap %d0
-	lsl.l #2,%d0
-	move.b (%a2,%d0.l),%d1
-	lsl.w #8,%d1
-	move.b %d2,%d1
+	moveq #3,%d2
+	move.l %d0,NPAT
+	lea NPAT,%a2
+	lea NMSK(%pc),%a3
+1:	lsl.w #4,%d1
+	move.b (%a2)+,%d0
+	lsr.b #6,%d0			| bits 7,6 = the two pixels
+	and.w #3,%d0
+	or.b (%a3,%d0.w),%d1
+	dbra %d2,1b
 	move.w %d6,%d2
 	lsr.w #1,%d2
 	move.w %d1,(%a1,%d2.w)
@@ -364,15 +412,13 @@ NHCNV:	movem.l %d0-%d2/%d4/%a2-%a3,-(%sp)
 	bclr %d0,%d4
 1:	move.l %d4,(%a5)
 	lea HC-HM(%a0),%a3		| colour
-	move.l (%a3,%d6.w),%d0
-	moveq #0,%d1
-	move.w %d0,%d1
-	lsl.l #2,%d1
-	move.l (%a2,%d1.l),%d1
-	clr.w %d0
-	swap %d0
-	lsl.l #2,%d0
-	move.l (%a2,%d0.l),%d0
+	lea HBT+1024,%a2
+	move.l (%a3,%d6.w),NPAT
+	move.w NPAT,%d2
+	jbsr NW8
+	move.l %d1,%d0
+	move.w NPAT+2,%d2
+	jbsr NW8
 	move.w %d6,%d2
 	add.w %d2,%d2
 	lea (%a4,%d2.w),%a3
@@ -927,8 +973,17 @@ NSPR:	| find it among the converted ones
 	lea NHASH,%a0
 	jbra 1b
 3:	jbsr NCONV
-4:	move.l %a0,NS_SL
+4:	move.b 6(%a0),NS_PL
 	move.l 8(%a0),NS_P
+	move.w NS_W,%d0
+	move.w %d0,%d1
+	lsl.w #2,%d1
+	move.w %d1,NS_PW
+	addq.w #3,%d0
+	lsr.w #2,%d0
+	addq.w #1,%d0
+	mulu #10,%d0
+	move.w %d0,NS_STR
 	jbra NBLIT
 | new sprite: a0 = free slot, d0/d1 = key
 NCONV:	move.l %a0,-(%sp)
@@ -1026,12 +1081,7 @@ NCW:	moveq #0,%d4			| four CPC bytes -> one word of mask and planes
 	move.b %d4,6(%a0)
 	rts
 | ---- the 8 passes: for each plane, cut the shape out, then put the colour in
-NBLIT:	move.w NS_W,%d7
-	addq.w #3,%d7
-	lsr.w #2,%d7			| W: words of picture
-	move.w %d7,%d6
-	addq.w #1,%d6
-	mulu #10,%d6			| bytes per row
+NBLIT:	move.w NS_STR,%d6		| bytes per row; NS_PW is the width in pixels
 	| lines
 	move.w NS_B,%d0			| line of the lowest row
 	move.w %d0,%d1
@@ -1068,8 +1118,7 @@ NBLIT:	move.w NS_W,%d7
 	move.w %d0,%d2
 	and.w #15,%d2			| shift
 	asr.w #4,%d0			| c0
-	move.w NS_W,%d3
-	lsl.w #2,%d3
+	move.w NS_PW,%d3
 	add.w NS_X,%d3
 	subq.w #1,%d3			| last pixel
 	moveq #15,%d5
@@ -1149,8 +1198,7 @@ NBLIT:	move.w NS_W,%d7
 	move.w %d4,B_YC.w
 	move.w #0x0201,B_HOP.w		| screen AND mask
 	BGO
-	movea.l NS_SL,%a0
-	btst %d7,6(%a0)
+	btst %d7,NS_PL
 	beq.s 4f
 	move.l %a2,B_SRC.w
 	move.l %a1,B_DST.w
@@ -1563,20 +1611,29 @@ NCAPR:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	adda.l %d0,%a1
 	lea NCM,%a2
 	lea NCC,%a3
-	lea TAB,%a4
 	moveq #39,%d7			| 40 x 8 pixels
 	moveq #0,%d5
 1:	move.w (%a2)+,%d0		| 1 = see-through
 	move.w (%a3)+,%d1
 	cmp.w #-1,%d0
 	jbeq 3f
-	and.l #0xc0c0,%d0
-	lsl.l #2,%d0
-	move.b (%a4,%d0.l),%d2
-	moveq #0,%d3
-	move.w %d1,%d3
-	lsl.l #2,%d3
-	move.l (%a4,%d3.l),%d3
+	movem.l %d1/%a2-%a3,-(%sp)
+	lea NMSK(%pc),%a3
+	move.w %d0,%d2
+	rol.w #2,%d0
+	and.w #3,%d0
+	move.b (%a3,%d0.w),%d3
+	lsl.b #4,%d3
+	lsr.b #6,%d2
+	and.w #3,%d2
+	or.b (%a3,%d2.w),%d3
+	move.w %d3,-(%sp)
+	move.w %d1,%d2
+	lea HBT+1024,%a2
+	jbsr NW8
+	move.l %d1,%d3
+	move.w (%sp)+,%d2
+	movem.l (%sp)+,%d1/%a2-%a3
 	and.b %d2,(%a1)
 	and.b %d2,2(%a1)
 	and.b %d2,4(%a1)
@@ -1722,7 +1779,7 @@ NFADE:	move.w #8,%d7
 2:	dbra %d1,1b
 	lsr.w #2,%d7
 3:	move.w %d7,NDIM
-	lea NPAL,%a0
+	movea.l NPALC,%a0
 	lea NPALP,%a1
 	moveq #11,%d1
 4:	move.w (%a0)+,%d0
@@ -1831,3 +1888,106 @@ NOLD:	movem.l %d0-%d1/%a0-%a1,-(%sp)
 	dbra %d0,3b
 9:	movem.l (%sp)+,%d0-%d1/%a0-%a1
 	rts
+
+| ---------------------------------------------------------------- new artwork: one picture per item
+| find it: d4.w = address of the game's data, d5 = 1 for the second (left-hand) entry -> a0 = its table or 0
+NFIND:	movea.l NLSTC,%a0
+1:	move.w (%a0)+,%d0
+	beq.s 3f
+	cmp.w %d4,%d0
+	beq.s 2f
+	addq.l #4,%a0
+	bra.s 1b
+2:	movea.l (%a0)+,%a0
+	rts
+3:	suba.l %a0,%a0
+	rts
+| hooks on the item handlers: DE = data, B = distance, IX -> x, d0.b = 1: placed from the left edge, 0: from the right.
+| NFND is set if it has been dealt with
+NITEM:	movem.l %d0-%d7/%a0-%a5,-(%sp)
+	clr.b NFND
+	move.w %d2,%d4
+	and.w #255,%d0
+	bset #15,%d4			| the two sides of the road have entries of their own
+	tst.b %d0
+	bne.s 1f
+	bclr #15,%d4
+1:	jbsr NFIND
+	move.l %a0,%d0
+	jbeq 9f
+	st NFND
+	tst.b SMODE			| drawn whole the first time round
+	jbne 9f
+	move.w (%a2),%d5
+	rol.w #8,%d5			| x
+	jbsr NBIG
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a5
+	rts
+| a0 = table, d5 = x (game), d1 = BC (B = distance), a3 = segment, d6 = lines above the ground
+NBIG:	moveq #0,%d6
+NBIG2:	moveq #0,%d0			| perspective size, as the game works it out
+	move.b 0x1774-0x8000(%a5),%d0
+	and.w #0xe0,%d0
+	lsr.w #5,%d0
+	mulu #22,%d0
+	move.w %d1,(%a6)
+	moveq #0,%d2
+	move.b (%a6),%d2
+	add.w %d2,%d0
+	lea 0x7e00(%a5),%a1
+	moveq #0,%d2
+	move.b (%a1,%d0.w),%d2
+	lea ALEV,%a1
+1:	cmp.b (%a1)+,%d2
+	bcc.s 2f
+	addq.l #6,%a0
+	bra.s 1b
+2:	add.w (%a0)+,%d5
+	add.w #32,%d5
+	move.w %d5,NS_X
+	movea.l (%a0),%a0
+	move.w (%a0)+,%d0
+	move.w %d0,NS_PW
+	add.w #15,%d0
+	lsr.w #4,%d0
+	mulu #10,%d0
+	move.w %d0,NS_STR
+	move.w (%a0)+,NS_H
+	move.w (%a0)+,%d0
+	move.b %d0,NS_PL
+	move.l %a0,NS_P
+	clr.b NS_M
+	moveq #0,%d0
+	move.b 0x35(%a3),%d0
+	add.w #SKYL,%d0
+	move.w %d0,NS_C
+	moveq #0,%d0
+	move.b (%a3),%d0
+	add.w #SKYL,%d0
+	sub.w %d6,%d0
+	move.w %d0,NS_B
+	jbra NBLIT
+| things in the road (hook 3660): IX = record, B = distance
+NROAD:	movem.l %d0-%d7/%a0-%a5,-(%sp)
+	clr.b NFND
+	cmp.b #0xff,15(%a2)		| blowing up
+	jbeq 9f
+	move.b 9(%a2),1(%a6)
+	move.b 10(%a2),(%a6)
+	move.w (%a6),%d4
+	jbsr NFIND
+	move.l %a0,%d0
+	jbeq 9f
+	st NFND
+	tst.b SMODE
+	jbne 9f
+	move.b 2(%a2),1(%a6)
+	move.b 3(%a2),(%a6)
+	move.w (%a6),%d5
+	move.b 16(%a2),%d6		| height off the ground
+	sub.b 6(%a2),%d6
+	ext.w %d6
+	jbsr NBIG2
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a5
+	rts
+	.include "art.s"

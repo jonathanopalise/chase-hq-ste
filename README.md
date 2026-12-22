@@ -23,6 +23,12 @@ Needs Linux with `gcc`, Python 3, `binutils-m68k-linux-gnu`, `mtools` and `unzip
 The zip is the one holding `CHASEHQ` and `CHASEHQ1.BIN` to `CHASEHQ7.BIN`. The import checks its results
 against `port/inputs.sha256`. Controls are in [port/dist/README.TXT](port/dist/README.TXT).
 
+## Adding artwork
+
+Replace `port/art/sheet.png`, set each drawing's box and height in `port/art/items.py`, and run `port/build.sh`.
+Colours 0 to 11 are chosen again for each stage from the drawings used on it; 12 to 15 belong to the road.
+`port/art/preview.png` shows the result. This step also needs `numpy`, `opencv-python` and Pillow.
+
 ## How it fits together
 
 | File (in `port/`) | Job |
@@ -31,6 +37,7 @@ against `port/inputs.sha256`. Controls are in [port/dist/README.TXT](port/dist/R
 | `z80an.py`, `xlat.py`, `gen.py` | Z80 decoder, program analysis and 68000 code generator |
 | `ovr.py`, `hot.py` | Routines replaced by hand-written 68000, and hooks for the wider picture |
 | `mkvid.py` | Generates palettes, sound tables, and the CPC-to-STE converter still used for the title and briefing screens |
+| `mkart.py`, `art/` | Turns the artwork sheet into STE sprites at ten sizes and picks a palette for each stage |
 | `hudtab.py` | Layout and colours of the on-screen read-outs |
 | `joy.py` | On-screen prompts for the joystick, and the missing roof on stage 3 |
 | `st/main.s` | Start-up, interrupts, joystick, sound, exit |

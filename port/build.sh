@@ -1,8 +1,9 @@
 #!/bin/bash
 # build.sh: makes dist/CHASEHQ.PRG and dist/CHASEHQ.ST (run import.sh once first)
+# new artwork: replace art/sheet.png, say what is where in art/items.py, then run this. Needs numpy, OpenCV and Pillow.
 set -e
 cd "$(dirname "$0")"
-python3 hudtab.py; python3 mkvid.py; python3 joy.py > /dev/null; cp widebss.s st/
+python3 mkart.py; python3 hudtab.py; python3 mkvid.py; python3 joy.py > /dev/null; cp widebss.s st/
 python3 build.py | tail -1
 (cd st; python3 mkp.py main.s CHASEHQ.PRG 2>&1 | grep text)
 cp st/CHASEHQ.PRG dist/; cd dist; sed 's/$/\r/' README.TXT > /tmp/README.$$

@@ -25,6 +25,12 @@ real TOS ROM yet.** The program start-up was tested against a small stand-in for
    - The hills are a 768-pixel-wide scrolling bitmap.
    - Sprites and background are converted from the CPC's as placeholders until the new art is ready.
 
+7. **New roadside artwork, first draft.** Fifteen of the seventeen roadside items and the three road obstacles come from
+   `port/art/sheet.png`. Each is stored at ten sizes, and each stage has its own palette, worked out from the sheet at
+   build time. The tunnel lamp and overhead gantry are still the CPC's, as are the cars and background.
+
+![Stages 1, 3, 4 and 5 with the new artwork](docs/new-scenery.png)
+
 ![Wide view, before the dashboard was removed](docs/wide-view.png)
 
 ## Speed
@@ -36,7 +42,10 @@ Average over about two minutes of play with recorded input, in frames per second
 | CPC original (estimated from Z80 timings) | 9.2 | 8.1 | 8.9 |
 | Wide view | 8.8 | 7.5 | 8.4 |
 | Open sky | 8.1 | 7.0 | 7.7 |
-| Native drawing (current) | 8.8 | 7.4 | 8.4 |
+| Native drawing | 8.8 | 7.4 | 8.4 |
+
+The new artwork is one sprite per object instead of several pieces. On a shorter test (about 50 seconds of play per
+stage) it runs at 10.1, 9.4, 9.0, 9.8 and 8.9 on stages 1 to 5, against 8.5, 8.0, 7.9, 8.4 and 8.0 for the build before.
 
 The 256-pixel version without the limiter ran at about 10.
 
@@ -49,10 +58,10 @@ On stage 1 the largest single cost is now the sprite blits, at about a fifth of 
 - The display build plays through stages 4 and 5, the ending and the restart.
 - The finished program starts, drives and quits cleanly with an emulated joystick.
 - In 900 screens of emulator output, 0.5% of the stripe colour changes landed late.
-- The program needs about 860K of free memory. It has not been tried on a 1 MB machine with a real TOS.
+- The program needs about 832K of free memory. It has not been tried on a 1 MB machine with a real TOS.
 
 ## Next
 
-- Replace the placeholder sprites and background with new STE artwork.
+- Replace the remaining placeholders (cars, gantry, tunnel lamp, background) with new STE artwork.
 - Reduce the cost of the sprite blits.
 - Test on a real STE.

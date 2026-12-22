@@ -68,7 +68,12 @@ NVEC:	.space 4
 NSKYM:	.space 4
 NFRSH:	.space 4
 NLAD:	.space 4
-NS_SL:	.space 4
+NPALC:	.space 4
+NLSTC:	.space 4
+NS_PW:	.space 2
+NS_STR:	.space 2
+NS_PL:	.space 2
+NFND:	.space 2
 NS_MA:	.space 4
 NS_OR:	.space 4
 NSCR:	.space 4
@@ -126,6 +131,8 @@ NHC:	.space 11520
 NHG:	.space 288
 NBG:	.space 24*552+16
 NHASH:	.space 12288
-NHEAP:	.space 80000
+SBT:	.space 2048
+HBT:	.space 2048
+NHEAP:	.space 56000
 NHEND:
 .endif

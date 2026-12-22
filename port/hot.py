@@ -759,4 +759,11 @@ ov(0x2860,NATW('''	movem.l %d0-%d1,-(%sp)
 	movem.l (%sp)+,%d0-%d1''')+'\n.ifdef NAT\n	jbra L28b4\n.endif\n	move.b {DE},%d0',next=(0x2861,0x28b4),use=ALLU,de={'A'})
 for a in(0x270e,0x274d):ov(a,NATW('	move.b %d0,NFRAC')+'	and.b #0xfc,%d0',next=(a+2,),use={'A'},de={'A'})
 ov(0x14f9,'\n.ifdef NAT\n	NCALL NDMG\n.endif\n	move.w #0x84c2,{HL}',next=(0x14fc,),use=ALLU,de={'H','L'})
+def item(a,left,orig,n,ret):
+    ov(a,'\n.ifdef NAT\n.ifdef NATS\n	jbra L%04x\n.else\n	move.l %%d0,-(%%sp)\n	moveq #%d,%%d0\n	NCALL NITEM\n	move.l (%%sp)+,%%d0\n	tst.b NFND\n	jbne L%04x\n.endif\n.endif\n'%(ret,left,ret)+orig,next=(a+n,ret),use=ALLU,de={'H','L'} if n==3 else {'A','C','fZ','fS','fP','fH','fN'} if 0 else ({'H','L'} if n==3 else {'A'}))
+item(0x25d4,0,'	move.w #0x26fb,{HL}',3,0x1404)
+item(0x25d9,1,'	move.w #0x273e,{HL}',3,0x1404)
+item(0x26e0,0,'	moveq #0,%d0',1,0x28b4)
+item(0x2723,1,'	moveq #0,%d0',1,0x28b4)
+ov(0x3660,NATW('	NCALL NROAD\n	tst.b NFND\n	jbne L36a3')+'	move.b 10(%a2),(%a6)\n	move.b {HL},1(%a6)\n	move.w (%a6),{HL}',next=(0x3663,0x36a3),use=ALLU,de={'H'})
 SKIP=[0x4a45,0x4a46,0x4a7b,0x4a9d,0x4abf,0x4004,0x4011,0x401b,0x4020,0x5213,0x5222,0x4d21,0x4d22]+[9782, 9783, 9900, 9901, 9796, 9763, 9764, 10093, 10285, 10299, 10300, 10302, 10229, 10296, 10297, 10310, 10311, 10418, 10419, 10590, 10591, 10767, 10768, 10989, 10990, 9484, 9532, 12778, 12794, 14180, 14217, 14223, 14226]

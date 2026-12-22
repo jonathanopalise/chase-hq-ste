@@ -10,5 +10,6 @@ time.sleep(1.5);w=xd('search','--name','atari').stdout.split();print('win',w);[x
 for t,k,a in EV:
     d=float(t)-(time.time()-t0)
     if d>0:time.sleep(d)
+    if a=='down':xd('mousemove','300','200');[(xd('windowfocus',i)) for i in xd('search','--name','atari').stdout.split()[-1:]]
     xd('key'+a,k)
 p.wait();X.terminate();print('rc',p.returncode)

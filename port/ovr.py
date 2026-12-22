@@ -10,7 +10,7 @@ ALLDEF=('A','B','D','E','H','L','C','Z','S','P')
 ov(0x0bed,'''
 .ifdef NAT
 .ifndef NATS
-	jbsr NFLUSH
+	NCALL NSTAGE
 .endif
 .endif
 	ext.w %d0

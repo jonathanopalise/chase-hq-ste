@@ -115,13 +115,13 @@ ISSTE:
 .ifdef DEMO
 	move.l #KEYS,KEYP
 .endif
-	bsr MKTAB
 	lea ST,%a6
 	lea WSP,%a0
 	move.l #(NHEAP-WSP)/4-1,%d0
 1:	clr.l (%a0)+
 	subq.l #1,%d0
 	bpl.s 1b
+	jbsr MKTAB
 	jbsr HINIT
 	jbsr NINIT
 .ifdef BARE
