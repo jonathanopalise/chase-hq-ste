@@ -383,6 +383,22 @@ NHCNV:	movem.l %d0-%d2/%d4/%a2-%a3,-(%sp)
 | ---------------------------------------------------------------- one road line
 | a2/a3 -> left/right edge words, d6.b ground colour, d7.b road colour, NY = playfield line,
 | a4 = its screen address (stepped up a line at the end). d0,d4,d5,a0 used
+| kerb width d5 for a road from d0 to d4: 15/256 of its width, 1 to 17 pixels
+	.macro KERBW
+	move.w %d4,%d5
+	sub.w %d0,%d5
+	move.w %d5,%d1
+	lsl.w #4,%d5
+	sub.w %d1,%d5
+	add.w #128,%d5
+	lsr.w #8,%d5
+	bne.s 88f
+	moveq #1,%d5
+88:	cmp.w #17,%d5
+	bls.s 89f
+	moveq #17,%d5
+89:
+	.endm
 NLADR:	move.w NY,%d0			| screen address of line NY -> a4
 	add.w #SKYL,%d0
 	mulu #160,%d0
@@ -417,9 +433,10 @@ NLINE:	move.w NY,%d5
 	add.w #32,%d0
 	move.w (%a3),%d4
 	rol.w #8,%d4
-	add.w #36,%d4
-	lsr.w #3,%d5
-	addq.w #2,%d5			| kerb width 2..17
+	add.w #32,%d4
+	cmp.w %d0,%d4
+	jble 7f
+	KERBW
 	cmp.w #320,%d0
 	jbge 7f
 	tst.w %d4
@@ -565,13 +582,11 @@ NCLRL:	movea.l %a4,%a0
 2:	rts
 | d0 = left, d4 = right edge in game coordinates: kerbs and surface
 NSPAN2:	movem.l %d1-%d3/%d5,-(%sp)
-	move.w NY,%d5
-	lsr.w #3,%d5
-	addq.w #3,%d5			| kerb width
 	add.w #32,%d0
-	add.w #36,%d4
+	add.w #32,%d4
 	cmp.w %d4,%d0
 	jbge 9f
+	move.w NKW,%d5
 	move.w %d0,%d2			| left kerb
 	move.w %d2,%d3
 	add.w %d5,%d3
@@ -692,6 +707,18 @@ NFORK:	tst.b NDRV
 	move.b 2(%a1,%d0.w),(%a0)
 	jbsr NROW
 	jbsr NCLRL
+	move.w 0x500(%a2),%d4		| kerbs go by both branches together, so they match the road before the fork
+	rol.w #8,%d4
+	move.w 0x300(%a2),%d0
+	rol.w #8,%d0
+	sub.w %d0,%d4
+	move.w 0x200(%a2),%d0
+	rol.w #8,%d0
+	add.w %d0,%d4
+	move.w (%a2),%d0
+	rol.w #8,%d0
+	KERBW
+	move.w %d5,NKW
 	move.w 0x300(%a2),%d0
 	rol.w #8,%d0
 	move.w 0x500(%a2),%d4

@@ -102,6 +102,7 @@ NEM3:	.space 2
 NSKW:	.space 2
 NFRAC:	.space 2
 NDIM:	.space 2
+NKW:	.space 2
 a_L:	.space 2
 a_R:	.space 2
 a_S:	.space 2
