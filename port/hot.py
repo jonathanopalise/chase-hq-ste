@@ -1,0 +1,672 @@
+from ovr import *
+R=lambda n:'0x%x-0x8000(%%a5)'%n
+def wd(ad,d):  # little endian word from RAM -> d
+    return '	move.b %s,1(%%a6)\n	move.b %s,(%%a6)\n	move.w (%%a6),%s'%(R(ad),R(ad+1),d)
+# ---------------------------------------------------------------- road scanlines
+MAR='''	movem.l %a2-%a3,28(%a6)
+MARST:	clr.b 26(%a6)
+	move.b 8(%a6),%d0
+	cmp.b #0x55,%d0
+	beq.s 1f
+	cmp.b #0xaa,%d0
+	beq.s 1f
+	subq.b #1,%d1		| unusual pattern byte: one line at a time
+	move.b %d1,26(%a6)
+	move.w #1,%d1
+1:
+	| colours for the two alternating phases
+	moveq #0,%d0
+	tst.b '''+R(0x4a51)+'''
+	bne.s 2f
+	move.b '''+R(0x4a5b)+''',(%a6)
+	move.b (%a6),1(%a6)
+	move.w (%a6),%d6
+	move.b '''+R(0x4a5d)+''',(%a6)
+	move.b (%a6),1(%a6)
+	move.w (%a6),%d7
+	move.w %d6,%d4
+	move.b '''+R(0x4a62)+''',(%a6)
+	move.b (%a6),1(%a6)
+	move.w (%a6),%d5
+	bra.s 1f
+2:	move.b '''+R(0x4a67)+''',(%a6)
+	move.b (%a6),1(%a6)
+	move.w (%a6),%d7
+	move.w %d7,%d5
+	move.b '''+R(0x4a69)+''',(%a6)
+	move.b (%a6),1(%a6)
+	move.w (%a6),%d6
+	move.b '''+R(0x4a6e)+''',(%a6)
+	move.b (%a6),1(%a6)
+	move.w (%a6),%d4
+	move.b '''+R(0x49ff+1)+''',%d0
+	not.b %d0
+1:	move.w %d0,24(%a6)
+	tst.b '''+R(0x4a73)+'''
+	beq.s 1f
+	move.w #0xc0c0,%d6
+	move.w %d6,%d4
+1:	| d6/d7 = carry phase, d4/d5 = no-carry phase
+	tst.b 8(%a6)
+	bpl.s 1f
+	exg %d4,%d6
+	exg %d5,%d7
+1:	swap %d6
+	move.w %d4,%d6
+	swap %d7
+	move.w %d5,%d7		| low word = phase for first line
+	swap %d6
+	swap %d7		| (swapped again at line start)
+	| pointers
+	lea -0x8000(%a5),%a0
+	moveq #0,%d0
+	move.b '''+R(0x4af8)+''',%d0
+	lea 0xd700-0x8000(%a5),%a1
+	lea (%a1,%d0.w),%a4
+	move.l %a4,16(%a6)
+	move.b '''+R(0x4b43)+''',%d0
+	lea (%a1,%d0.w),%a4
+	move.l %a4,12(%a6)
+	moveq #0,%d4
+	move.b %d3,%d4
+	subq.w #1,%d4
+	move.b '''+R(0x4a07)+''',(%a6)
+	clr.b 1(%a6)
+	move.w (%a6),%d0
+	add.w %d4,%d0
+	lea (%a0,%d0.w),%a2
+	move.b '''+R(0x4a26)+''',(%a6)
+	move.w (%a6),%d0
+	add.w %d4,%d0
+	movea.l %a0,%a3
+	adda.w %d0,%a3		| pages < 0x80
+	movea.l %d2,%a1
+	move.b '''+R(0x49f6)+''',(%a6)
+	move.w (%a6),%d0
+	move.l %a0,%d4
+	move.w %d0,%d4
+	move.l %d4,20(%a6)
+	cmp.w %d0,%d2
+	bcc.s 1f
+	adda.l #0x10000,%a1	| wraps to the top of memory on the first step
+1:
+.ifdef WIDE
+	move.l %d5,-(%sp)
+	move.w %d2,%d0
+	jbsr WSTEP
+	jbsr WSOF
+	lea 16(%a4),%a4
+	move.l %a4,WSP
+	st WDRAW
+	move.l (%sp)+,%d5
+.endif
+	subq.b #1,%d1
+	and.w #255,%d1
+	move.w %d1,-(%sp)
+	jbra RLINE
+	.balign 2
+RLNEG:	moveq #0,%d4
+	bra.s RL2
+RLPOS:	bmi.s RLNEG
+	moveq #32,%d4
+	bra.s RL2
+RRNEG:	moveq #0,%d5
+	bra.s RR2
+RRPOS:	bmi.s RRNEG
+	moveq #32,%d5
+	bra.s RR2
+RLINE:	swap %d6
+	swap %d7
+	lea -0x800(%a1),%a1
+	cmpa.l 20(%a6),%a1
+	bcc.s 1f
+	lea 0x3fc0(%a1),%a1
+1:	tst.b 1(%a2)
+	bne.s RLPOS
+	moveq #0,%d4
+	move.b (%a2),%d4
+	lsr.w #3,%d4
+	addq.w #1,%d4
+RL2:	tst.b 1(%a3)
+	bne.s RRPOS
+	moveq #0,%d5
+	move.b (%a3),%d5
+	lsr.w #3,%d5
+RR2:	lea 64(%a1),%a4
+	move.w %d5,%d0
+	add.w %d0,%d0
+	jmp RF1(%pc,%d0.w)
+RF1:	.rept 32
+	move.w %d6,-(%a4)
+	.endr
+	sub.w %d4,%d5		| road words
+	bmi.w RGLIT
+	moveq #32,%d0
+	sub.w %d5,%d0
+	add.w %d0,%d0
+	jmp RF2(%pc,%d0.w)
+RF2:	.rept 32
+	move.w %d7,-(%a4)
+	.endr
+RFL:	moveq #32,%d0
+	sub.w %d4,%d0
+	add.w %d0,%d0
+	jmp RF3(%pc,%d0.w)
+RF3:	.rept 32
+	move.w %d6,-(%a4)
+	.endr
+RFE:	| left edge
+	tst.b 1(%a2)
+	bne.s 3f
+	moveq #0,%d0
+	move.b (%a2),%d0
+	cmp.b #0xf8,%d0
+	bcc.s 3f
+	movea.l 16(%a6),%a0
+	lsr.w #2,%d0
+	bcc.s 1f
+	addq.l #8,%a0
+1:	lea (%a1,%d0.w),%a4
+	move.b (%a4),%d0
+	and.b (%a0)+,%d0
+	or.b (%a0)+,%d0
+	move.b %d0,(%a4)+
+	move.b (%a0)+,(%a4)+
+	move.b (%a4),%d0
+	and.b (%a0)+,%d0
+	or.b (%a0)+,%d0
+	move.b %d0,(%a4)
+3:	| lane markings
+	move.w 24(%a6),%d5
+	beq.s 4f
+	subq.w #1,%d5
+	movea.l %a2,%a0
+1:	lea 256(%a0),%a0
+	tst.b 1(%a0)
+	bne.s 2f
+	moveq #0,%d0
+	move.b (%a0),%d0
+	lsr.w #2,%d0
+	lea (%a1,%d0.w),%a4
+	bcs.s 5f
+	moveq #0x55,%d0
+	and.b (%a4),%d0
+	or.b #8,%d0
+	move.b %d0,(%a4)
+	dbra %d5,1b
+	bra.s 4f
+5:	moveq #-86,%d0
+	and.b (%a4),%d0
+	or.b #4,%d0
+	move.b %d0,(%a4)
+2:	dbra %d5,1b
+4:	| right edge
+	tst.b 1(%a3)
+	bne.s 3f
+	moveq #0,%d0
+	move.b (%a3),%d0
+	movea.l 12(%a6),%a0
+	lsr.w #2,%d0
+	bcc.s 1f
+	addq.l #8,%a0
+1:	subq.w #2,%d0
+	cmp.w #0x3e,%d0
+	bcc.s 3f
+	lea (%a1,%d0.w),%a4
+	move.b (%a4),%d0
+	and.b (%a0)+,%d0
+	or.b (%a0)+,%d0
+	move.b %d0,(%a4)+
+	move.b (%a0)+,(%a4)+
+	move.b (%a4),%d0
+	and.b (%a0)+,%d0
+	or.b (%a0)+,%d0
+	move.b %d0,(%a4)
+3:
+.ifdef WIDE
+	jbsr WROAD
+.endif
+	subq.l #2,%a2
+	subq.l #2,%a3
+	subq.w #1,%d1
+	jbpl RLINE
+	jbra RDONE
+RGLIT:	| right edge left of left edge
+.ifdef CHECK
+	cmp.w #-1,%d5
+	bne.s 1f
+	cmp.w #8,%d4
+	bne.s 2f
+	moveq #23,%d0		| the original falls into the middle of an instruction here
+3:	move.w %d7,-(%a4)
+	dbra %d0,3b
+	jbra RFL
+2:	move.w #0x4abf,TRAPINF
+	move.w %d4,TRAPINF+2
+	jmp TRAP
+1:	moveq #33,%d0
+	add.w %d5,%d0
+	bmi.s 5f
+4:	move.w %d6,-(%a4)
+	dbra %d0,4b
+5:	jbra RFE
+.else
+1:	cmpa.l %a1,%a4
+	jbls RFE
+	move.w %d6,-(%a4)
+	bra.s 1b
+.endif
+RDONE:	move.w (%sp)+,%d1
+	addq.w #1,%d1
+	move.w %a1,%d2
+	btst #0,%d1
+	beq.s 1f
+	move.b 8(%a6),%d0
+	rol.b #1,%d0
+	move.b %d0,8(%a6)
+1:	and.w #0xfffe,6(%a6)	| F' carry = last bit rotated out
+	moveq #1,%d0
+	and.b 8(%a6),%d0
+	or.w %d0,6(%a6)
+	add.w %d1,%d1
+	sub.b %d1,%d3
+	move.b %d3,(%a6)
+	move.b '''+R(0x4b35)+''',%d3
+	lsl.w #8,%d3
+	move.b (%a6),%d3
+	move.b 26(%a6),%d1
+	jbne MARST
+	clr.w %d1
+	move.l %a5,%d5
+	move.l %a5,%d6
+	move.l %a5,%d7
+	movem.l 28(%a6),%a2-%a3'''
+ov(0x49f2,MAR,next=(0x4b68,),use={"A'",'B','D','E','L'}|{'C'},de={'A','B','D','E','H','L','Z','S','P'})
+# ---------------------------------------------------------------- sprites
+def spr(entry,exit_,base,step,limit,odd,mirror):
+    n='%04x'%entry
+    scr="{DE'}" if mirror else "{HL'}"
+    a='''
+.ifdef WIDE
+	tst.b SMODE
+	beq.s 8f
+	moveq #'''+str(odd+2*mirror)+''',%d4
+	jbsr SPLOT
+	jbra SE'''+n+'''
+8:	st DRAWN
+.endif
+	movem.l %a2-%a3,28(%a6)
+	move.w %a2,%d4
+	sub.w #'''+str(base)+''',%d4
+	add.w %d4,%d4
+	move.w ST'''+n+'''(%pc,%d4.w),%d4
+	lea ST'''+n+'''(%pc,%d4.w),%a2
+	lea 0x8700-0x8000(%a5),%a4
+	lea 0x8600-0x8000(%a5),%a3
+	move.w {BC},(%a6)
+	moveq #0,%d0
+	move.b (%a6),%d0
+	subq.b #1,%d0
+	move.w %d0,24(%a6)
+	move.b '''+R(limit)+''',(%a6)
+	clr.b 1(%a6)
+	move.w (%a6),%d4
+	moveq #0,%d0
+	jbra SL'''+n+'''
+ST'''+n+''':
+'''
+    for k in range(8):
+        a+='	.dc.w SB%s_%d-ST%s\n'%(n,k,n)
+        if k<7:a+='	.dcb.w %d,0\n'%(step-1)
+    a+='SL'+n+''':	movea.l {HL},%a0
+	movea.l '''+scr+(',%a1\n	addq.l #1,%a1\n' if mirror else ',%a1\n')+'''	jmp (%a2)
+'''
+    for k in range(8):
+        a+='SB%s_%d:\n'%(n,k)
+        last=odd and k==7
+        for q in range(1 if last else 2):
+            if mirror:a+='	move.b (%a0)+,%d0\n	move.b (%a3,%d0.w),%d0\n	move.b (%a4,%d0.w),{BC\'}\n	and.b -(%a1),{BC\'}\n	or.b %d0,{BC\'}\n	move.b {BC\'},(%a1)\n'
+            else:a+='	move.b (%a0)+,%d0\n	move.b (%a4,%d0.w),{BC\'}\n	and.b (%a1),{BC\'}\n	or.b %d0,{BC\'}\n	move.b {BC\'},(%a1)+\n'
+    a+='''	sub.w #0x800,'''+scr+'''
+	cmp.w %d4,'''+scr+'''
+	bcc.s 1f
+	add.w #0x3fc0,'''+scr+'''
+1:	subq.w #1,24(%a6)
+	bmi.s 2f
+	add.w {DE},{HL}
+	jbra SL'''+n+'''
+2:	and.w #255,{BC}
+	and.w #0xfffe,6(%a6)
+	movem.l 28(%a6),%a2-%a3
+SE'''+n+''':'''
+    ov(entry,a,next=(exit_,),use={'IX','B','C','D','E','H','L',"D'","E'","H'","L'"},de={'A',"B'",'Z','S','P'})
+spr(0x28b6,0x28b1,0x28bc,13,0x2929,0,0)
+spr(0x2962,0x295d,0x2968,13,0x29cf,1,0)
+spr(0x2a13,0x2a0e,0x2a19,19,0x2ab6,0,1)
+spr(0x2af1,0x2aec,0x2af7,19,0x2b8b,1,1)
+# ---------------------------------------------------------------- curve tables 3ffb
+ov(0x3ffb,'''	scs %d4
+	move.w %d0,%d1
+	and.w #255,%d1
+	lea 0x7a00-0x8000(%a5),%a0
+	adda.w %d1,%a0
+	lea 0x300(%a0),%a1	| 7d00
+	neg.w %d1
+	add.w #256,%d1
+	lsr.w #1,%d1
+	subq.w #1,%d1
+	add.b %d4,%d4		| X = incoming carry
+1:	move.w (%a4)+,%d3
+	rol.w #8,%d3
+	move.w (%a0),%d2
+	rol.w #8,%d2
+	subx.w %d2,%d3
+	asr.w #1,%d3
+	move.w %d3,%d0
+	add.w %d2,%d3
+	move.w %d3,%d2
+	rol.w #8,%d2
+	move.w %d2,0x200(%a0)
+	move.w %d0,%d2
+	asr.w #1,%d0
+	add.w %d0,%d3
+	move.w %d3,%d0
+	rol.w #8,%d0
+	move.w %d0,(%a1)+
+	subx.w %d2,%d3
+	rol.w #8,%d3
+	move.w %d3,0x100(%a0)
+	addq.l #2,%a0
+	dbra %d1,1b
+	moveq #0,%d0''',next=(0x4028,),use={'A','C'},de={'A','B','D','E','H','L','Z','S','P',"B'","C'","D'","E'","H'","L'"})
+# ---------------------------------------------------------------- hill backdrop 4d11
+ov(0x4d11,'''	movem.l %a2-%a3,28(%a6)
+'''+wd(0x4d1e,'%d4')+'''
+	sub.w #0x4d93,%d4
+	move.w %d4,12(%a6)
+'''+wd(0x4d2d,'%d4')+'''
+	sub.w #0x4d93,%d4
+	move.w %d4,14(%a6)
+'''+wd(0x4d31,'%d4')+'''
+	sub.w #0x4d93,%d4
+	move.w %d4,16(%a6)
+	move.l %a5,%d4
+'''+wd(0x4d21,'%d0')+'''
+	move.w %d0,%d4
+	movea.l %d4,%a3		| second source
+	move.b '''+R(0x4d17)+''',(%a6)
+	clr.b 1(%a6)
+	move.w (%a6),%d4
+	move.w {BC},(%a6)
+	moveq #0,%d0
+	move.b (%a6),%d0
+	subq.b #1,%d0
+	move.w %d0,24(%a6)
+1:	sub.w #0x800,{DE'}
+	cmp.w %d4,{DE'}
+	bcc.s 2f
+	add.w #0x3fc0,{DE'}
+2:
+.ifdef WIDE
+	move.l %d4,-(%sp)
+	move.w {DE'},%d0
+	jbsr WHILL
+	move.l (%sp)+,%d4
+.endif
+	movea.l {HL},%a0
+	movea.l {DE'},%a1
+	move.w 12(%a6),%d0
+	jmp 2(%pc,%d0.w)
+	.rept 22
+	move.b (%a0)+,(%a1)+
+	.endr
+	movea.l %a3,%a0
+	.rept 22
+	move.b (%a0)+,(%a1)+
+	.endr
+	movea.l %a0,%a2
+	movea.l %a3,%a0
+	move.w 14(%a6),%d0
+	jmp 2(%pc,%d0.w)
+	.rept 22
+	move.b (%a0)+,(%a1)+
+	.endr
+	movea.l %a3,%a0
+	move.w 16(%a6),%d0
+	jmp 2(%pc,%d0.w)
+	.rept 22
+	move.b (%a0)+,(%a1)+
+	.endr
+	movea.l %a2,%a3
+	add.w {DE},{HL}
+	subq.w #1,24(%a6)
+	bpl.w 1b
+	and.w #255,{BC}
+	move.w %a3,(%a6)
+	move.b 1(%a6),'''+R(0x4d21)+'''
+	move.b (%a6),'''+R(0x4d22)+'''
+	movem.l 28(%a6),%a2-%a3''',next=(0x4d38,),use={'B','C','D','E','H','L',"D'","E'","A'"},de={'A','Z','S','P',"B'","C'","H'","L'"})
+# ---------------------------------------------------------------- sky fill 4d4f
+ov(0x4d4f,'''	move.b {BC},(%a6)
+	clr.b 1(%a6)
+	move.w (%a6),%d4
+	movem.l %d1-%d3/%d5-%d7/%a2-%a3,28(%a6)
+	move.l {HL},24(%a6)
+	move.w %d4,22(%a6)
+.ifdef WIDE
+	move.w 26(%a6),%d0
+	jbsr WSTEP
+	sub.w #64,%d0
+	jbsr WSOF
+	lea 16(%a4),%a3
+.endif
+	move.w {DE},%d0
+.ifdef HUD
+	jbsr TSKY
+.endif
+	swap %d0
+	move.w {DE},%d0
+	movea.l 24(%a6),%a4
+	move.l %d0,%d1
+	move.l %d0,%d2
+	move.l %d0,%d3
+	move.l %d0,%d4
+	move.l %d0,%d5
+	move.l %d0,%d6
+	move.l %d0,%d7
+	move.w %a4,%d0
+	cmp.w 22(%a6),%d0
+	bcc.s 5f
+	adda.l #0x10000,%a4
+5:	move.l %d1,%d0
+	bra.s 2f
+1:	movea.l %a4,%a0
+	movem.l %d0-%d7,-(%a0)
+	movem.l %d0-%d7,-(%a0)
+.ifdef WIDE
+	move.l %d1,-(%a3)
+	move.l %d1,-(%a3)
+	move.l %d1,-(%a3)
+	move.l %d1,-(%a3)
+.endif
+2:	lea -0x800(%a4),%a4
+	move.w %a4,%d0
+	cmp.w 22(%a6),%d0
+	bcc.s 3f
+	lea 0x3fc0(%a4),%a4	| next character row
+	move.w %a4,%d0
+	tst.b %d0
+	bne.s 3f
+	and.w #0x3f00,%d0
+	cmp.w #0x3a00,%d0
+	beq.s 4f
+3:	move.l %d1,%d0
+	bra.s 1b
+4:	movem.l 28(%a6),%d1-%d3/%d5-%d7/%a2-%a3
+	move.w %a4,{HL}''',next=(0x4d6a,),use={'C','B','D','E','H','L'},de={'A','Z','S','P'})
+# ---------------------------------------------------------------- edge interpolation 51d9
+ov(0x51d9,'''	move.w {BC},(%a6)
+	moveq #0,%d0
+	move.b (%a6),%d0
+	subq.b #1,%d0
+	move.w %d0,24(%a6)
+	move.w {BC'},(%a6)
+	move.b (%a6),{BC}	| running remainder (was B')
+1:	move.b {BC},%d0
+	subq.b #2,%d0
+	add.b (%a3)+,%d0
+	sub.b (%a3),%d0
+	bmi.w 7f
+	addq.b #2,%d0
+	move.b %d0,0x4b(%a3)
+	sub.b {BC},%d0
+	move.b %d0,{BC}		| n
+	moveq #1,%d4
+	move.b 0x1f(%a3),{HL}
+	bpl.s 2f
+	neg.b {HL}
+	moveq #-1,%d4
+2:	move.w %d4,{HL'}	| +-1
+	and.w #255,{BC}
+	and.w #255,{HL}
+	move.w {BC},{BC'}
+	subq.b #1,{BC'}
+	and.w #255,{BC'}
+	cmp.w {HL},{BC}
+	bcs.s 5f
+	move.b {BC},%d0
+	lsr.b #1,%d0
+3:	add.b {HL},%d0
+	cmp.b {BC},%d0
+	bcs.s 4f
+	sub.b {BC},%d0
+	add.w {HL'},{DE'}
+4:	move.w {DE'},%d4
+	rol.w #8,%d4
+	move.w %d4,-(%a4)
+	dbra {BC'},3b
+	cmp.b {HL},%d0
+	scc 22(%a6)
+	bra.s 8f
+5:	| dx > n : several steps per line
+	tst.w {BC}
+	beq.s 11f
+	moveq #0,%d4
+	move.w {HL},%d4
+	divu {BC},%d4		| q , r
+	move.w %d4,{DE}		| q
+	swap %d4		| r
+	tst.w {HL'}
+	bpl.s 6f
+	neg.w {DE}
+6:	moveq #0,%d0
+	move.w %d4,20(%a6)
+9:	add.w {DE},{DE'}
+	cmp.w 20(%a6),%d0
+	bcc.s 10f
+	add.w {HL'},{DE'}
+	add.w {BC},%d0
+10:	sub.w 20(%a6),%d0
+	move.w {DE'},%d4
+	rol.w #8,%d4
+	move.w %d4,-(%a4)
+	dbra {BC'},9b
+	add.b {HL},%d0
+	scs 22(%a6)
+	bra.s 8f
+11:	move.w #0x521e,TRAPINF
+	jmp TRAP
+7:	move.b #1,0x4b(%a3)
+	addq.b #1,%d0
+	beq.s 12f
+	addq.b #1,%d0
+12:	move.b %d0,{BC}
+	move.b 0x1f(%a3),%d0
+	ext.w %d0
+	add.w %d0,{DE'}
+	scs 22(%a6)
+	move.w {DE'},%d4
+	rol.w #8,%d4
+	move.w %d4,-(%a4)
+	bra.s 13f
+8:	clr.b {BC}
+13:	subq.w #1,24(%a6)
+	bpl.w 1b
+	move.b 22(%a6),%d4
+	add.b %d4,%d4''',next=(0x521a,),flags=1,use={'B',"B'","D'","E'",'IY'},de={'A','D','E','H','L','C','Z','S','P',"C'","H'","L'"})
+# ---------------------------------------------------------------- 8x8 double-height character 2344
+ov(0x2344,'''	movea.l {HL},%a0
+	movea.l {DE},%a1
+	lea 0x800(%a1),%a4
+	.rept 4
+	move.b (%a0)+,%d0
+	move.b (%a0)+,%d4
+	move.b %d0,(%a1)
+	move.b %d4,1(%a1)
+	move.b %d0,(%a4)
+	move.b %d4,1(%a4)
+	lea 0x1000(%a1),%a1
+	lea 0x1000(%a4),%a4
+	.endr
+	addq.w #8,{HL}
+	add.w #0x4000,{DE}
+	move.w #0x00f7,{BC}
+	move.w {DE},(%a6)
+	move.b (%a6),%d0''',use={'H','L','D','E'},de={'A','B','Z','S','P'})
+# ---------------------------------------------------------------- hooks for the wide playfield (plain equivalents otherwise)
+ALLU={'A','B','C','D','E','H','L','IX','IY',"B'","C'","D'","E'","H'","L'","A'"}
+W=lambda s:'\n.ifdef WIDE\n'+s+'\n.endif\n'
+BANK0=[0x276c,0x268e,0x2508,0x4608,0x13b2,0x28b6,0x2962,0x2a13,0x2af1,0x23d6,0x23e1,0x23c1,0x2533,0x4617,0x469f,0x46eb]
+ov(0x2533,W('''	tst.b SMODE
+	beq.s 8f
+	jbsr WPOST
+	jbra 9f
+8:	st DRAWN''')+'''	move.b '''+R(0x1645)+''',(%a6)
+	clr.b 1(%a6)
+	move.w (%a6),20(%a6)
+	moveq #0,%d4
+	move.b '''+R(0x253c)+''',%d4
+	lea 7f(%pc,%d4.w),%a4
+	movea.l {DE},%a0
+1:	move.b (%a0)+,%d0
+	move.b {HL},{BC}
+	movea.l {HL},%a1
+	jmp (%a4)
+7:	.rept 64
+	move.b %d0,(%a1)+
+	.endr
+	sub.w #0x800,{HL}
+	move.w 20(%a6),%d4
+	cmp.w %d4,{HL}
+	bcc.s 2f
+	add.w #0x3fc0,{HL}
+2:	sub.w #256,{BC}
+	cmp.w #256,{BC}
+	bcc.w 1b
+	move.w %a0,{DE}
+9:''',use={'B','C','D','E','H','L','IY'},de={'A','Z','S','P'})
+ov(0x23d2,W('	clr.b DRAWN')+'	movea.l {HL},%a0\n	move.b (%a0),%d0',next=(0x23d3,),use={'H','L'},de={'A'})
+ov(0x23d6,W('	moveq #1,%d0\n	jbsr WOBJ')+'	addq.w #1,%a2',next=(0x23d8,),use=ALLU)
+ov(0x23e1,W('	moveq #2,%d0\n	jbsr WOBJ')+'	addq.w #1,%a2',next=(0x23e3,),use=ALLU)
+ov(0x23c1,W('	jbsr WCAR')+'	move.b '+R(0x1757)+',%d0',next=(0x23c4,),use=ALLU,de={'A'})
+ov(0x12ef,W('	jbsr WFADE')+'	move.b '+R(0x1645)+',%d0',next=(0x12f2,),de={'A'})
+ov(0x5074,W('	move.w {HL},%d0\n	jbsr WFORK')+'	subq.b #1,{HL}',next=(0x5075,),use={'H','L',"A'"},de={'Z','S','P','A'})
+ov(0x4617,'	move.w {DE},(%a6)'+W('	moveq #0,%d0\n	move.b (%a6),%d0\n	jbsr WWALL\n	move.w {DE},(%a6)')+'	move.b {BC},1(%a6)\n	move.w (%a6),{BC}',next=(0x4618,),use={'B','C','D','E','H','L','IY'},de={'A'})
+ov(0x469f,'	jbsr WFILLR',next=(0x46d4,),use={'B','C','D','E','H','L'},de={'A','Z','S','P'})
+ov(0x46eb,'	jbsr WFILLR',next=(0x4720,),use={'B','C','D','E','H','L'},de={'A','Z','S','P'})
+HUDW=lambda s:'\n.ifdef HUD\n'+s+'\n.endif\n'
+ov(0x276c,HUDW('	jbsr TSPR')+'	move.b {DE},1(%a6)\n	move.b '+R(0x276d)+',(%a6)\n	move.w (%a6),{DE}',next=(0x276e,),use=ALLU,de=set())
+ov(0x268e,HUDW('	jbsr TTILE')+'	move.b %d0,(%a6)\n	move.b {BC},1(%a6)\n	move.w (%a6),{BC}',next=(0x268f,),use={'A','B','C'},de={'B'})
+ov(0x2508,HUDW('	jbsr TBAR')+'	move.b 0x35(%a3),%d0',next=(0x250b,),use=ALLU,de={'A'})
+ov(0x4608,HUDW('	jbsr TTUN')+'	move.b %d0,(%a6)\n	move.b {DE},1(%a6)\n	move.w (%a6),{DE}',next=(0x4609,),use=ALLU,de={'D'})
+ov(0x13b2,'''
+.ifdef HUD
+.ifndef WNOC
+	jbsr CAPT
+	jbra L1404
+.endif
+.endif
+	move.b '''+R(0x1645)+''',%d0''',next=(0x13b5,0x1404),use=ALLU,de={'A'})
+for a,f,t,rr,n in((0x1f00,'PDIRTY','	move.b #0x28,(%a6)\n	move.b {BC},1(%a6)\n	move.w (%a6),{BC}','B',2),(0x1ebc,'PDIRTY','	move.b #0x28,{BC}','C_',2),(0x1ee5,'PDIRTY','	moveq #0x28,%d0','A',2),(0x1f26,'MDIRTY','	move.b %d0,{DE}','E',1),(0x1faa,'MDIRTY','	move.w #0x99c1,{HL}','HL',3)):
+    ov(a,HUDW('	st '+f)+t,next=(a+n,),use=ALLU,de={'A'} if rr=='A' else set())
+SKIP=[0x4a45,0x4a46,0x4a7b,0x4a9d,0x4abf,0x4004,0x4011,0x401b,0x4020,0x5213,0x5222,0x4d21,0x4d22]+[9782, 9783, 9900, 9901, 9796, 9763, 9764, 10093, 10285, 10299, 10300, 10302, 10229, 10296, 10297, 10310, 10311, 10418, 10419, 10590, 10591, 10767, 10768, 10989, 10990, 9484, 9532, 12778, 12794, 14180, 14217, 14223, 14226]

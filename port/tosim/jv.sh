@@ -1,0 +1,1 @@
+rm -f v*.png; python3 joyt.py "$1" "$2"; python3 pshot.py | cut -c1-28; python3 ../sheet.py s.png 3 $(for i in $2; do echo v$i.png; done); grep -c "bad.ini'\.\.\." h.log; grep -A14 "fin.ini'\.\.\." h.log | grep -A1 "> m" | sed -n 2p

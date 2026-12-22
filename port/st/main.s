@@ -1,0 +1,509 @@
+| ---------------------------------------------------------------------------
+| Chase H.Q. (Amstrad CPC version) - native Atari STE port layer
+| ---------------------------------------------------------------------------
+WIDE = 1
+HUD = 1
+	.text
+start:
+.ifndef BARE
+	movea.l 4(%sp),%a5		| basepage
+	lea USTK,%sp
+	move.l 12(%a5),%d0		| text
+	add.l 20(%a5),%d0
+	add.l 28(%a5),%d0
+	add.l #0x100,%d0
+	move.l %d0,-(%sp)
+	move.l %a5,-(%sp)
+	clr.w -(%sp)
+	move.w #0x4a,-(%sp)		| Mshrink
+	trap #1
+	lea 12(%sp),%sp
+	clr.l -(%sp)
+	move.w #0x20,-(%sp)		| Super
+	trap #1
+	addq.l #6,%sp
+	move.l %d0,OLDSSP
+	| need an STE: cookie _MCH = 1.x
+	move.l 0x5a0.w,%d0
+	beq.w NOTSTE
+	movea.l %d0,%a0
+1:	move.l (%a0)+,%d0
+	beq.w NOTSTE
+	move.l (%a0)+,%d1
+	cmp.l #0x5f4d4348,%d0
+	bne.s 1b
+	swap %d1
+	cmp.w #1,%d1
+	bne.w NOTSTE
+	bra.s ISSTE
+NOTSTE:	pea MSGSTE(%pc)
+	move.w #9,-(%sp)
+	trap #1
+	addq.l #6,%sp
+	move.w #7,-(%sp)
+	trap #1
+	addq.l #2,%sp
+	move.l OLDSSP,-(%sp)
+	move.w #0x20,-(%sp)
+	trap #1
+	addq.l #6,%sp
+	clr.w -(%sp)
+	trap #1
+MSGSTE:	.ascii "\033EThis program needs an Atari STE.\r\n\r\nPress a key.\r\n\0"
+	.balign 2
+ISSTE:
+.endif
+	move.w #0x2700,%sr
+.ifdef BARE
+	move.b #0x05,0xffff8001.w
+.endif
+	lea SSTK,%sp
+	| ---- save machine state
+	lea SAVE,%a0
+	move.l 0x70.w,(%a0)+
+	move.l 0x118.w,(%a0)+
+	move.l 0x68.w,(%a0)+
+	move.b 0xfffffa07.w,(%a0)+
+	move.b 0xfffffa09.w,(%a0)+
+	move.b 0xfffffa13.w,(%a0)+
+	move.b 0xfffffa15.w,(%a0)+
+	move.b 0xffff8201.w,(%a0)+
+	move.b 0xffff8203.w,(%a0)+
+	move.b 0xffff820d.w,(%a0)+
+	move.b 0xffff820a.w,(%a0)+
+	move.b 0xffff8260.w,(%a0)+
+	move.b 0xffff820f.w,(%a0)+
+	lea 0xffff8240.w,%a1
+	moveq #7,%d0
+1:	move.l (%a1)+,(%a0)+
+	dbra %d0,1b
+	| black screen while setting up
+	lea 0xffff8240.w,%a1
+	moveq #7,%d0
+1:	clr.l (%a1)+
+	dbra %d0,1b
+	| ---- clear bss
+	lea BSS0,%a0
+	move.l #(BSS1-BSS0)/4-1,%d0
+1:	clr.l (%a0)+
+	subq.l #1,%d0
+	bpl.s 1b
+	lea SCRBUF,%a0
+	move.w #(64000+1024)/4-1,%d0
+1:	clr.l (%a0)+
+	dbra %d0,1b
+	| ---- memory layout
+	move.l #RAMBUF+0xffff,%d0
+	clr.w %d0
+	move.l %d0,RAMB
+	move.l #SCRBUF+0xff,%d0
+	clr.b %d0
+	move.l %d0,SCR0
+	add.l #32000+256,%d0
+	clr.b %d0
+	move.l %d0,SCR1
+	movea.l RAMB,%a0
+	lea SNAP,%a1
+	move.w #16383,%d1
+1:	move.l (%a1)+,(%a0)+
+	dbra %d1,1b
+	move.l #LEVELS,LEVPTR
+.ifdef DEMO
+	move.l #KEYS,KEYP
+.endif
+	bsr MKTAB
+	lea ST,%a6
+	jbsr HINIT
+	| ---- hardware
+	move.l SCR0,%d0
+	bsr SETSCR
+	move.b #0,0xffff8260.w		| low res
+	move.b #2,0xffff820a.w		| 50 Hz
+	clr.b 0xffff820f.w
+	clr.b 0xffff8265.w
+	clr.b 0xfffffa07.w
+	clr.b 0xfffffa13.w
+	move.b #0x40,0xfffffa09.w	| keyboard only
+	move.b #0x40,0xfffffa15.w
+	bclr #3,0xfffffa17.w		| automatic end of interrupt
+	move.l #VBL,0x70.w
+	move.l #KBD,0x118.w
+	move.l #HBLR,0x68.w
+	clr.b 0xffff8901.w
+	bsr YMINIT
+	lea LMC(%pc),%a0		| STE volume / tone / mixer chip
+1:	move.w (%a0)+,%d0
+	beq.s 3f
+	move.w #0x7ff,0xffff8924.w
+	move.w %d0,0xffff8922.w
+	move.w #400,%d1
+2:	cmp.w #0x7ff,0xffff8924.w
+	dbne %d1,2b
+	move.w #400,%d1
+2:	cmp.w #0x7ff,0xffff8924.w
+	dbeq %d1,2b
+	bra.s 1b
+3:	lea IKINIT(%pc),%a0
+	bsr IKSEND
+1:	move.b 0xfffffc02.w,%d0		| drain stale bytes, or no further interrupts would arrive
+	move.b 0xfffffc06.w,%d0
+	btst #0,0xfffffc00.w
+	bne.s 1b
+	btst #0,0xfffffc04.w
+	bne.s 1b
+	lea 0xffff8240.w,%a0
+	lea PALET(%pc),%a1
+	moveq #7,%d0
+1:	move.l (%a1)+,(%a0)+
+	dbra %d0,1b
+	| ---- enter the game in user mode; its Z80 stack is the user stack
+	lea ST,%a6
+	move.l RAMB,%d0
+	move.l %d0,-4(%a6)
+	movea.l %d0,%a5
+	adda.l #0x8000,%a5
+	move.l %d0,%d1
+	move.l %d0,%d2
+	move.l %d0,%d3
+	move.l %d0,%d5
+	move.l %d0,%d6
+	move.l %d0,%d7
+	movea.l %d0,%a0
+	lea 0x300(%a0),%a0
+	move.l %a0,%usp
+	movea.l %d0,%a2
+	movea.l %d0,%a3
+	move.w #0x0300,%sr
+	jmp L0300
+LMC:	.dc.w 0x4e8,0x554,0x514,0x446,0x486,0x401,0
+IKINIT:	.byte 2, 0x12,0x14			| mouse off, joystick event reporting
+	.balign 2
+| palette: CPC inks as STE colours
+PALET:	.dc.w PAL0,PAL1,PAL2,PAL3,PAL4,PAL5,PAL6,PAL7,PAL8,PAL9,PAL10,PAL11,PAL12,PAL13,PAL14,PAL15
+
+| ---------------------------------------------------------------- interrupts
+HBLR:	move.w #0x2300,(%sp)
+	rte
+HOLD = 15				| 0.3 s
+VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
+	tst.b JOY
+	bpl.s 1f
+	addq.w #1,FIRET
+	cmp.w #HOLD,FIRET
+	bne.s 1f
+	st TURBL			| held long enough: turbo, once per press
+1:
+	addq.w #1,VBLC
+	move.l PEND,%d0
+	beq.s 1f
+	bsr SETSCR
+	clr.l PEND
+1:	tst.b YMD
+	beq.s 2f
+	clr.b YMD
+	lea 0xffff8800.w,%a0
+	lea YMS,%a1
+	move.b #4,(%a0)
+	move.b (%a1)+,2(%a0)
+	move.b #5,(%a0)
+	move.b (%a1)+,2(%a0)
+	move.b #6,(%a0)
+	move.b (%a1)+,2(%a0)
+	move.b #7,(%a0)
+	move.b (%a0),%d0
+	and.b #0xc0,%d0
+	or.b (%a1)+,%d0
+	move.b %d0,2(%a0)
+	move.b #10,(%a0)
+	move.b (%a1)+,2(%a0)
+2:	| sample player
+	tst.w SPKT
+	beq.s 3f
+	subq.w #1,SPKT
+3:	move.w SMPQ,%d0
+	beq.s 4f
+	clr.w SMPQ
+	lea SMPTAB-6,%a1
+	mulu #6,%d0
+	adda.w %d0,%a1
+	clr.b 0xffff8901.w
+	move.l (%a1)+,%d1		| start
+	moveq #0,%d2
+	move.w (%a1),%d2
+	add.l %d1,%d2			| end
+	move.b %d1,0xffff8907.w
+	lsr.l #8,%d1
+	move.b %d1,0xffff8905.w
+	lsr.l #8,%d1
+	move.b %d1,0xffff8903.w
+	move.b %d2,0xffff8913.w
+	lsr.l #8,%d2
+	move.b %d2,0xffff8911.w
+	lsr.l #8,%d2
+	move.b %d2,0xffff890f.w
+	move.b #0x81,0xffff8921.w	| mono 12517 Hz
+	move.b #1,0xffff8901.w
+4:	tst.b QUIT
+	bne.s 5f
+	movem.l (%sp)+,%d0-%d2/%a0-%a1
+	rte
+5:	jmp EXIT
+SETSCR:	move.l %d0,%d1
+	lsr.w #8,%d1
+	move.b %d1,0xffff8203.w
+	swap %d1
+	move.b %d1,0xffff8201.w
+	clr.b 0xffff820d.w
+	rts
+| keyboard / joystick
+KBD:	movem.l %d0-%d2/%a0,-(%sp)
+1:	btst #0,0xfffffc00.w
+	beq.w 8f
+	moveq #0,%d0
+	move.b 0xfffffc02.w,%d0
+	tst.b JOYN
+	beq.s 2f
+	| second byte of a joystick packet
+	btst #0,JOYN			| $ff = port 1, $fe = port 0 (mouse port, ignored)
+	beq.s 12f
+	move.b JOY,%d1
+	move.b %d0,JOY
+	eor.b %d0,%d1
+	bpl.s 12f			| fire unchanged
+	tst.b %d0
+	bpl.s 11f
+	clr.w FIRET			| pressed: start timing
+	bra.s 12f
+11:	cmp.w #HOLD,FIRET		| released: a short press is a gear change
+	bcc.s 12f
+	st GEARL
+12:	clr.b JOYN
+	bra.w 1b
+2:	cmp.b #0xfe,%d0
+	bcs.s 3f
+	move.b %d0,JOYN
+	bra.w 1b
+3:	cmp.b #0xf6,%d0
+	bcc.w 1b
+	move.w %d0,%d1
+	and.w #0x7f,%d1
+	cmp.b #0x44,%d0			| F10 = quit
+	bne.s 4f
+	st QUIT
+4:	lea KEYMAP,%a0
+	moveq #0,%d2
+	move.b (%a0,%d1.w),%d2
+	bmi.w 1b
+	move.w %d2,%d1
+	lsr.w #3,%d1
+	lea KMAT,%a0
+	adda.w %d1,%a0
+	tst.b %d0
+	bmi.s 7f
+	bset %d2,(%a0)
+	bra.w 1b
+7:	bclr %d2,(%a0)
+	bra.w 1b
+8:	btst #0,0xfffffc04.w		| drain midi
+	beq.s 9f
+	move.b 0xfffffc06.w,%d0
+9:	movem.l (%sp)+,%d0-%d2/%a0
+	rte
+IKSEND:	moveq #0,%d0
+	move.b (%a0)+,%d0
+	subq.w #1,%d0
+1:	btst #1,0xfffffc00.w
+	beq.s 1b
+	move.b (%a0)+,%d1
+	and.b #0x7f,%d1
+	move.b %d1,0xfffffc02.w
+	dbra %d0,1b
+	rts
+| ---------------------------------------------------------------- quit
+EXIT:	move.w #0x2700,%sr
+	lea SSTK,%sp
+	clr.b 0xffff8901.w
+	bsr YMINIT
+	lea SAVE,%a0
+	move.l (%a0)+,0x70.w
+	move.l (%a0)+,0x118.w
+	move.l (%a0)+,0x68.w
+	move.b (%a0)+,0xfffffa07.w
+	move.b (%a0)+,0xfffffa09.w
+	move.b (%a0)+,0xfffffa13.w
+	move.b (%a0)+,0xfffffa15.w
+	bset #3,0xfffffa17.w
+	move.b (%a0)+,0xffff8201.w
+	move.b (%a0)+,0xffff8203.w
+	move.b (%a0)+,0xffff820d.w
+	move.b (%a0)+,0xffff820a.w
+	move.b (%a0)+,0xffff8260.w
+	move.b (%a0)+,0xffff820f.w
+	lea 0xffff8240.w,%a1
+	moveq #7,%d0
+1:	move.l (%a0)+,(%a1)+
+	dbra %d0,1b
+	lea IKEXIT(%pc),%a0
+	bsr IKSEND
+.ifndef BARE
+	lea USTK,%sp
+	move.l %sp,%usp
+	move.w #0x2300,%sr
+	move.l OLDSSP,-(%sp)
+	move.w #0x20,-(%sp)
+	trap #1
+	addq.l #6,%sp
+	clr.w -(%sp)
+	trap #1
+.endif
+1:	bra.s 1b
+IKEXIT:	.byte 2,0x08,0x14		| relative mouse again
+	.balign 2
+YMINIT:	lea 0xffff8800.w,%a0
+	move.b #8,(%a0)
+	clr.b 2(%a0)
+	move.b #9,(%a0)
+	clr.b 2(%a0)
+	move.b #10,(%a0)
+	clr.b 2(%a0)
+	move.b #7,(%a0)
+	move.b (%a0),%d0
+	or.b #0x3f,%d0
+	move.b %d0,2(%a0)
+	rts
+| ---------------------------------------------------------------- services called by the translated code (user mode)
+TRAP:
+.ifdef BARE
+	bra.s TRAP
+.endif
+RESTART: lea -0x8000(%a5),%a0		| should never happen: go back to the title screen
+	move.l %a0,%d0
+	move.l %d0,%d1
+	move.l %d0,%d2
+	move.l %d0,%d3
+	move.l %d0,%d5
+	move.l %d0,%d6
+	move.l %d0,%d7
+	movea.l %d0,%a2
+	movea.l %d0,%a3
+	lea ST,%a6
+	lea 0x300(%a0),%sp
+	jmp L0300
+TRAPINF: .long 0
+LEVCPY:	move.w #511,%d0			| both pointers odd -> make even
+	move.b (%a0)+,(%a1)+
+1:	move.l (%a0)+,(%a1)+
+	move.l (%a0)+,(%a1)+
+	move.l (%a0)+,(%a1)+
+	move.l (%a0)+,(%a1)+
+	dbra %d0,1b
+	rts
+SPEECH:	and.w #7,%d0
+	add.w #11,%d0
+	move.w %d0,SMPQ
+	move.w #30,SPKT			| speech is not cut off by effects
+	rts
+SFX:	tst.w SPKT
+	bne.s 9f
+	movem.l %d0-%d1/%a0,-(%sp)
+	lea SFXTAB(%pc),%a0
+	move.w (%a6),%d1
+1:	tst.w (%a0)
+	beq.s 3f
+	cmp.w (%a0),%d0
+	bne.s 2f
+	cmp.w 2(%a0),%d1
+	beq.s 4f
+	tst.w 2(%a0)
+	beq.s 4f
+2:	addq.l #6,%a0
+	bra.s 1b
+4:	move.w 4(%a0),SMPQ
+3:	movem.l (%sp)+,%d0-%d1/%a0
+9:	rts
+SFXTAB:	.dc.w 1,0x0a00,2, 1,0,1, 2,0x0200,3, 2,0x0600,4, 2,0,4
+	.dc.w 4,0x5001,5, 4,0x1a02,6, 4,0x0264,7, 4,0,5
+	.dc.w 3,0x7878,8, 3,0xa0f0,9, 3,0xc8c8,10, 3,0x0101,11, 3,0,9
+	.dc.w 0
+| AY registers live at 1743-174e: only channel C carries the engine note
+AYDUMP:	move.l %d0,-(%sp)
+	moveq #0,%d0
+	move.b 0x1748-0x8000(%a5),%d0
+	lsl.w #8,%d0
+	move.b 0x1747-0x8000(%a5),%d0
+	add.w %d0,%d0			| 1 MHz AY -> 2 MHz YM
+	cmp.w #0xfff,%d0
+	bls.s 1f
+	move.w #0xfff,%d0
+1:	move.b %d0,YMS
+	lsr.w #8,%d0
+	move.b %d0,YMS+1
+	move.b 0x1749-0x8000(%a5),%d0
+	add.b %d0,%d0
+	cmp.b #31,%d0
+	bls.s 2f
+	moveq #31,%d0
+2:	move.b %d0,YMS+2
+	move.b 0x174a-0x8000(%a5),%d0
+	and.b #0x3f,%d0
+	or.b #0x1b,%d0			| channels A/B silent
+	move.b %d0,YMS+3
+	move.b 0x174d-0x8000(%a5),%d0
+	and.b #0x0f,%d0
+	move.b %d0,YMS+4
+	st YMD
+	move.l (%sp)+,%d0
+	rts
+KEYSCAN: movem.l %d0-%d1/%a0-%a1,-(%sp)
+.ifdef DEMO
+	movea.l KEYP,%a0
+	lea 0x0f4b-0x8000(%a5),%a1
+	moveq #9,%d4
+1:	move.b (%a0)+,%d0
+	not.b %d0
+	move.b %d0,(%a1)+
+	dbra %d4,1b
+	cmpa.l #KEYEND,%a0
+	bcs.s 1f
+	lea KEYS,%a0
+1:	move.l %a0,KEYP
+.else
+	lea KMAT,%a0
+	lea 0x0f4b-0x8000(%a5),%a1
+	moveq #8,%d4
+1:	move.b (%a0)+,%d0
+	not.b %d0
+	move.b %d0,(%a1)+
+	dbra %d4,1b
+	moveq #0x0f,%d0			| row 9: stick
+	and.b JOY,%d0
+	tst.b GEARL
+	beq.s 2f
+	clr.b GEARL
+	or.b #0x10,%d0			| fire = gear
+2:	not.b %d0
+	move.b %d0,(%a1)
+	tst.b TURBL
+	beq.s 3f
+	clr.b TURBL
+	bclr #7,0x0f4b+5-0x8000(%a5)	| SPACE = turbo
+3:
+.endif
+	movem.l (%sp)+,%d0-%d1/%a0-%a1
+	rts
+	.include "video.s"
+	.include "lib.s"
+	.include "z80.s"
+	.balign 2
+	.include "tables.s"
+	.balign 2
+SNAP:	.incbin "../snapste.bin"
+	.byte 0
+LEVELS:	.incbin "../levelste.bin"
+	.balign 4
+.ifdef DEMO
+KEYS:	.incbin "keys.bin"
+KEYEND:	.balign 4
+.endif
+	.balign 4
+	.include "bss.s"

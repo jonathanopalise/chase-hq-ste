@@ -1,0 +1,11 @@
+#!/bin/bash
+# build.sh: makes dist/CHASEHQ.PRG and dist/CHASEHQ.ST (run import.sh once first)
+set -e
+cd "$(dirname "$0")"
+python3 hudtab.py; python3 mkvid.py; python3 joy.py > /dev/null; cp widebss.s st/
+python3 build.py | tail -1
+(cd st; python3 mkp.py main.s CHASEHQ.PRG 2>&1 | grep text)
+cp st/CHASEHQ.PRG dist/; cd dist; sed 's/$/\r/' README.TXT > /tmp/README.$$
+rm -f CHASEHQ.ST; mformat -C -f 720 -i CHASEHQ.ST ::; mmd -i CHASEHQ.ST ::/AUTO
+mcopy -i CHASEHQ.ST CHASEHQ.PRG ::/AUTO/; mcopy -i CHASEHQ.ST /tmp/README.$$ ::/README.TXT; rm /tmp/README.$$
+ls -l CHASEHQ.PRG CHASEHQ.ST
