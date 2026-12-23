@@ -1303,16 +1303,11 @@ NOBJ:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	cmp.w #32,%d4
 	jblt 1f
 	sub.w #256,%d4
-1:	moveq #0,%d0
-	move.b 0x35(%a3),%d0
-	add.w #SKYL,%d0
-	move.w %d0,NS_C
-	moveq #0,%d0
-	move.b (%a3),%d0
-	add.w #SKYL,%d0
-	move.w %d0,%d3
-	add.w %d4,%d0
-	move.w %d0,NS_B
+1:	moveq #0,%d3
+	move.b (%a3),%d3
+	add.w #SKYL,%d3
+	move.w %d4,%d6
+	jbsr NGRND
 	move.b 0x27f5-0x8000(%a5),%d4
 	jbeq 7f
 	cmp.b #1,%d4
@@ -2240,16 +2235,39 @@ NBIG2:	moveq #0,%d0			| perspective size, as the game works it out
 	move.b %d0,NS_PL
 	move.l %a0,NS_P
 	clr.b NS_M
+	neg.w %d6
+	jbsr NGRND
+	jbra NBLIT
+| where something stands: a3 = segment, d6 = lines below the segment's own (nearer to us), or above it if negative.
+| -> NS_B = line of its lowest row, NS_C = last line that may be drawn. Only a crest (0x35(a3) above (a3)) hides anything
+NGRND:	movem.l %d0-%d1,-(%sp)
+	moveq #0,%d1
+	move.b (%a3),%d1
 	moveq #0,%d0
 	move.b 0x35(%a3),%d0
+	sub.w %d0,%d1			| lines hidden, at the segment itself
 	add.w #SKYL,%d0
-	move.w %d0,NS_C
-	moveq #0,%d0
-	move.b (%a3),%d0
-	add.w #SKYL,%d0
-	sub.w %d6,%d0
+	jbgt 1f
+	add.w %d6,%d0			| none
 	move.w %d0,NS_B
-	jbra NBLIT
+	jbra 3f
+1:	move.w %d0,NS_C			| behind a crest: coming nearer, it rises from behind it
+	tst.w %d6
+	jbmi 2f
+	sub.w %d6,%d1
+	jbpl 4f
+	moveq #0,%d1
+	jbra 4f
+2:	add.w %d6,%d1
+4:	add.w %d1,%d0
+	move.w %d0,NS_B
+	jbra 9f
+3:	cmp.w #199,%d0
+	jble 5f
+	move.w #199,%d0
+5:	move.w %d0,NS_C
+9:	movem.l (%sp)+,%d0-%d1
+	rts
 | things in the road (hook 3660): IX = record, B = distance
 NROAD:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	clr.b NFND
