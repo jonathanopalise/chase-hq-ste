@@ -48,6 +48,13 @@ NSTAGE:	movem.l %d0-%d5/%a0-%a3,-(%sp)
 	move.l (%a0,%d0.w),NPALC
 	lea ALST,%a0
 	move.l (%a0,%d0.w),NLSTC
+	lea LGT,%a0
+	move.l (%a0,%d0.w),LGTC
+	lea LGG,%a0
+	move.l (%a0,%d0.w),LGGC
+	lea LGR,%a0
+	move.l (%a0,%d0.w),LGRC
+	jbsr LRESET
 	move.w %d0,-(%sp)
 	lea AHUD,%a0
 	movea.l (%a0,%d0.w),%a2
@@ -213,6 +220,7 @@ NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	jbne 1b
 	st NDRV
 	st SKYF
+	clr.w NHZN
 	move.w CUR,%d0
 	move.l SCR0,%d1
 	lea NBUF0,%a4
@@ -848,7 +856,10 @@ NHILL:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	sub.w #32,%d4			| the game's window starts 32 pixels in
 	jbpl 1f
 	add.w #BGW,%d4
-1:	neg.w %d1
+1:	move.w %d0,NHZN			| the horizon: the line below their lowest row, whether that is hidden or not
+	add.w %d1,NHZN
+	add.w #SKYL+1,NHZN
+	neg.w %d1
 	add.w #24,%d1
 	sub.w %d2,%d1			| bitmap row of the top line
 	| d2 rows ending at line d0
@@ -1692,35 +1703,85 @@ NEND:	| read-outs over anything that was touched
 	lea 40(%a3),%a3
 	lea 160(%a4),%a4
 	dbra %d6,1b
-	| colour changes for Timer B: count, then four colours; colours of a line are its three CPC bytes
+	| Timer B's list. An entry is: lines since the last one, then either $8000+colour (sky band, colour 5) or the
+	| four ground colours; there the last one has bit 15 set when colour 5 has to go back from sky to blue
+	movea.l 0x34(%sp),%a5
+	jbsr LTICK
 	lea NBND0,%a0
 	tst.w CUR
 	jbeq 1f
 	lea NBND1,%a0
 1:	move.l %a0,NBNEW
-	lea NKEY,%a1
+	moveq #0,%d6			| line of the last change
 	move.w NYMIN,%d0
+	add.w #SKYL,%d0			| first line of the ground
+	movea.l NBUF,%a4
+	move.w #0xfff,NSKE
+	cmp.b #5,1(%a4)
+	jbne 4f				| black sky: in a tunnel
+	move.w #0x8fff,NSKE
+	lea LSTE,%a1
+	move.w (%a1)+,%d3		| colour so far
+	move.w NHZN,%d1
+	jbne 1f
 	move.w %d0,%d1
+1:	sub.w #64,%d1
+	moveq #15,%d2
+2:	move.w (%a1)+,%d4
+	cmp.w %d4,%d3
+	jbeq 3f
+	cmp.w %d0,%d1
+	jbge 4f
+	cmp.w #2,%d1
+	jblt 3f
+	move.w %d4,%d3
+	move.w %d1,%d5
+	sub.w %d6,%d5
+	move.w %d1,%d6
+	move.w %d5,(%a0)+
+	or.w #0x8000,%d4
+	move.w %d4,(%a0)+
+	addq.l #6,%a0
+3:	addq.w #4,%d1
+	dbra %d2,2b
+4:	| the ground: three bytes a line, by the CPC's patterns
+	lea NKEY,%a1
+	move.w NYMIN,%d1
 	lsl.w #2,%d1
 	adda.w %d1,%a1
 	lea NMIX,%a2
-	add.w #SKYL,%d0			| screen line
-	moveq #0,%d6			| line of the last change
-	moveq #0,%d5
+	movea.l LGGC,%a3
+	movea.l LGRC,%a4
+	lea LSTE+34,%a5
 	moveq #0,%d7			| last colours, none
 	moveq #0,%d4
+	moveq #0,%d5
 2:	cmp.w #200,%d0
 	jbcc 6f
 	moveq #0,%d1
 	move.b (%a1)+,%d1
-	add.w %d1,%d1
+	moveq #0,%d3
+	move.b (%a1)+,%d3
+	move.b (%a3,%d1.w),%d5		| which ground colour
+	jbmi 21f
+	move.b (%a4,%d3.w),%d3
+	jbmi 22f
+	cmp.w #16,%d5
+	jbne 23f
+	add.w %d3,%d5			| tunnel: the road's stripe decides
+23:	move.w (%a5,%d5.w),%d2
+	swap %d2
+	and.w #0xf8,%d5
+	add.w %d3,%d5
+	move.w 4(%a5,%d5.w),%d2
+	jbra 24f
+22:	move.b -1(%a1),%d3		| something else: as on the CPC
+21:	add.w %d1,%d1
 	move.w (%a2,%d1.w),%d2
 	swap %d2
-	moveq #0,%d1
-	move.b (%a1)+,%d1
-	add.w %d1,%d1
-	move.w (%a2,%d1.w),%d2		| ground, road
-	moveq #0,%d1
+	add.w %d3,%d3
+	move.w (%a2,%d3.w),%d2
+24:	moveq #0,%d1
 	move.b (%a1),%d1
 	addq.l #2,%a1
 	add.w %d1,%d1
@@ -1737,15 +1798,35 @@ NEND:	| read-outs over anything that was touched
 	move.w %d1,(%a0)+
 	move.l %d2,(%a0)+
 	move.w %d3,(%a0)+
-	move.w #0xfff,(%a0)+
+	move.w NSKE,(%a0)+
+	move.w #0xfff,NSKE
 5:	addq.w #1,%d0
 	jbra 2b
-6:	move.w #255,(%a0)+		| ends
+6:	| changes on successive lines share one interrupt. In the top byte of each entry's line count goes how many lines
+	| there are from its interrupt to the one after: there is no time for working that out in the interrupt
+	movea.l %a0,%a1
+	move.w #255,%d1
+	move.w %d1,%d2
+61:	cmpa.l NBNEW,%a1
+	jbls 64f
+	lea -10(%a1),%a1
+	cmp.b #1,%d1
+	jbeq 62f
+	move.w %d1,%d2
+	jbra 63f
+62:	cmp.w #255,%d2
+	jbcc 63f
+	addq.w #1,%d2
+63:	move.w (%a1),%d1
+	move.b %d2,(%a1)
+	jbra 61b
+64:	move.w #255,(%a0)+		| ends
 	move.w #255,10-2(%a0)
 	move.l %d7,(%a0)+
 	move.w %d4,(%a0)+
 	move.w #0xfff,(%a0)+
 	move.l #0x00ff0000,(%a0)+
+	move.l 0x34(%sp),%a5
 	| ask the VBL to flip
 	move.l NBNEW,NBPEND
 	jbsr NFADE
@@ -1761,7 +1842,8 @@ NEND:	| read-outs over anything that was touched
 	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 | fades: the original blacks out more and more pixels; here the colours are dimmed
-NFADE:	move.w #8,%d7
+NFADE:	movea.l NBUF,%a4
+	move.w #8,%d7
 	cmp.b #2,0x1766-0x8000(%a5)
 	jbne 3f
 	move.l %a5,%d0
@@ -1788,14 +1870,24 @@ NFADE:	move.w #8,%d7
 	jbsr NDIMC
 	move.w %d0,(%a1)+
 	dbra %d1,4b
-	cmp.w #8,%d7
+	move.w NPALP+10,(%a1)		| colour 5 on the ground
+	cmp.b #5,1(%a4)
+	jbne 4f
+	move.w LSTE,%d0			| and at the top of the sky
+	jbsr NDIMC
+	move.w %d0,NPALP+10
+4:	cmp.w #8,%d7
 	jbeq 9f
 	movea.l NBNEW,%a0
 5:	cmp.w #255,(%a0)+
 	jbeq 9f
 	moveq #3,%d1
 6:	move.w (%a0),%d0
+	move.w %d0,%d2
+	and.w #0x8000,%d2
 	jbsr NDIMC
+	and.w #0xfff,%d0
+	or.w %d2,%d0
 	move.w %d0,(%a0)+
 	dbra %d1,6b
 	jbra 5b
@@ -1838,6 +1930,8 @@ NVBL:	clr.b 0xfffffa1b.w		| timer B off
 1:	move.l %d0,NBCUR
 	clr.l NBPEND
 	lea NPALP,%a0
+	move.w 24(%a0),NBLU
+	move.w 10(%a0),NTOP
 2:	lea 0xffff8240.w,%a1
 	moveq #5,%d0
 3:	move.l (%a0)+,(%a1)+
@@ -1854,31 +1948,19 @@ NVBL:	clr.b 0xfffffa1b.w		| timer B off
 NVBT:	clr.b 0xfffffa1b.w
 	move.l NBCUR,%d0
 	jbeq 9f
+	move.w NTOP,0xffff824a.w	| the top of the sky: the ground has put colour 5 back to blue
 	movea.l %d0,%a0
 	move.l %a0,NBPTR
 	move.w (%a0),%d0
 	cmp.w #255,%d0
 	jbeq 9f
-	subq.w #1,%d0
+	subq.b #1,%d0
 	move.b %d0,0xfffffa21.w
 	move.b #8,0xfffffa1b.w
-	jbsr NBNXT
+	move.b (%a0),%d1
+	move.b %d1,NBR
 	move.b %d1,0xfffffa21.w		| loaded when the first count runs out
 9:	rts
-| a0 = change the next interrupt is for -> d1 (and NBR) = lines from that interrupt to the one after. a0 used.
-| changes on successive lines share one interrupt
-NBNXT:	moveq #0,%d1
-	cmp.w #255,(%a0)
-	beq.s 2f
-1:	lea 10(%a0),%a0
-	add.w (%a0),%d1
-	cmp.w #1,(%a0)
-	beq.s 1b
-	cmp.w #255,%d1
-	bcs.s 3f
-2:	move.w #255,%d1
-3:	move.b %d1,NBR
-	rts
 TIMB:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	move.b B_CTL.w,%d2		| hold the blitter
 	bpl.s 1f
@@ -1892,14 +1974,24 @@ TIMB:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	moveq #60,%d1			| (limit, in case something held us up for more than a line)
 3:	cmp.b (%a1),%d0			| the counter steps at the end of each line
 	dbcc %d1,3b
+	move.w (%a0),%d1
+	bmi.s 5f			| a band of the sky
 	move.l (%a0)+,0xffff8258.w
 	move.l (%a0)+,0xffff825c.w
-	cmp.w #1,(%a0)+
+	tst.w -2(%a0)
+	bpl.s 6f
+	move.w NBLU,0xffff824a.w
+	bra.s 6f
+5:	move.w %d1,0xffff824a.w
+	addq.l #8,%a0
+6:	move.w (%a0)+,%d1
+	cmp.b #1,%d1
 	beq.s 2b
 	subq.l #2,%a0
+	lsr.w #8,%d1
+	move.b %d1,(%a1)
+	move.b %d1,NBR
 	move.l %a0,NBPTR
-	jbsr NBNXT
-	move.b %d1,0xfffffa21.w
 	tst.b %d2
 	bpl.s 4f
 	bset #7,B_CTL.w			| and let it go on
@@ -1907,7 +1999,8 @@ TIMB:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	rte
 
 | ---- before the CPC-format converter draws into a buffer that held a native picture
-NOLD:	movem.l %d0-%d1/%a0-%a1,-(%sp)
+NOLD:	jbsr LRESET			| a briefing: the next picture of the road starts a stage
+	movem.l %d0-%d1/%a0-%a1,-(%sp)
 	lea NBUF0,%a0
 	lea LINE0,%a1
 	tst.w CUR
@@ -2031,3 +2124,118 @@ NROAD:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 9:	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 	.include "art.s"
+
+| ---------------------------------------------------------------- light: sky, ground and road colours change with time
+| LCUR = colours now, plain $RGB: 17 of the sky (top, then its bands from the top down), then dark ground, light ground,
+| road beside dark, road beside light: normal, alternative, tunnel. LSTE = the same in the STE's bit order.
+LSPD = 10				| VBLs between two steps towards the next colours
+| start of a stage: straight to its first colours
+LRESET:	movem.l %d0-%d2/%a0-%a2,-(%sp)
+	clr.w LCLK
+	clr.w LSTP
+	move.w VBLC,LVBL
+	movea.l LGTC,%a0
+	lea LCUR,%a1
+1:	move.w (%a0)+,%d0
+	beq.s 9f
+	moveq #0,%d1
+2:	addq.w #1,%d1			| number of entries
+	cmp.w #32767,(%a0)+
+	bne.s 2b
+	subq.w #1,%d1
+	mulu %d0,%d1
+	add.w %d1,%d1
+	lea (%a0,%d1.w),%a2
+	subq.w #1,%d0
+3:	move.w (%a0)+,(%a1)+
+	dbra %d0,3b
+	movea.l %a2,%a0
+	bra.s 1b
+9:	bsr.s LCONV
+	movem.l (%sp)+,%d0-%d2/%a0-%a2
+	rts
+LCONV:	lea LCUR,%a0
+	lea LSTE,%a1
+	moveq #28,%d2
+1:	move.w (%a0)+,%d0
+	move.w %d0,%d1
+	lsr.w #1,%d0
+	and.w #0x777,%d0
+	and.w #0x111,%d1
+	lsl.w #3,%d1
+	or.w %d1,%d0
+	move.w %d0,(%a1)+
+	dbra %d2,1b
+	rts
+| once a picture (a5 = game memory): d0-d7,a0-a3 used
+LTICK:	move.w VBLC,%d0
+	move.w %d0,%d1
+	sub.w LVBL,%d0			| time since the last picture
+	move.w %d1,LVBL
+	tst.b LTTL			| the clock stands still on the title screen
+	jbne LTT
+	cmp.w #25,%d0			| or in a pause
+	bls.s 1f
+	moveq #25,%d0
+1:	add.w %d0,LSTP
+	add.w LCLK,%d0
+	cmp.w #30000,%d0
+	bcc.s 1f
+	move.w %d0,LCLK
+1:	cmp.w #LSPD,LSTP
+	jbcs 9f
+	sub.w #LSPD,LSTP
+	movea.l LGTC,%a0
+	lea LCUR,%a1
+	moveq #0,%d7			| anything changed?
+2:	move.w (%a0)+,%d6		| colours in this list
+	jbeq 8f
+	moveq #-1,%d0			| which entry the clock is in
+	moveq #0,%d1
+	move.w LCLK,%d2
+3:	addq.w #1,%d1
+	move.w (%a0)+,%d3
+	cmp.w #32767,%d3
+	beq.s 4f
+	cmp.w %d3,%d2
+	bcs.s 3b
+	addq.w #1,%d0
+	bra.s 3b
+4:	subq.w #1,%d1
+	mulu %d6,%d1
+	add.w %d1,%d1
+	lea (%a0,%d1.w),%a3		| next list
+	mulu %d6,%d0
+	add.w %d0,%d0
+	adda.w %d0,%a0
+	subq.w #1,%d6
+5:	move.w (%a1)+,%d0
+	move.w (%a0)+,%d1
+	cmp.w %d0,%d1
+	beq.s 7f
+	st %d7
+	move.w #0x100,%d2		| red, green, blue: one step each
+	move.w #0xf00,%d3
+6:	move.w %d0,%d4
+	and.w %d3,%d4
+	move.w %d1,%d5
+	and.w %d3,%d5
+	cmp.w %d4,%d5
+	beq.s 62f
+	bcs.s 61f
+	add.w %d2,%d0
+	bra.s 62f
+61:	sub.w %d2,%d0
+62:	lsr.w #4,%d3
+	lsr.w #4,%d2
+	bne.s 6b
+	move.w %d0,-2(%a1)
+7:	dbra %d6,5b
+	movea.l %a3,%a0
+	jbra 2b
+8:	tst.b %d7
+	jbne LCONV
+9:	rts
+LTT:	clr.b LTTL
+	rts
+	.include "light.s"

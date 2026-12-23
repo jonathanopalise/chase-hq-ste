@@ -31,10 +31,15 @@ for b in blk[1:]:
     if 'NBCUR' in sy:
         L4=lambda a:int.from_bytes(ram[a:a+4],'big');q=L4(sy['NBCUR']);W2=lambda a:ram[a]<<8|ram[a+1]
         if q:
-            y=0;cur=list(pal)
+            y=0;cur=list(pal);z=W2(sy['NPALP']+10);cur[5]=tuple((((z>>k&7)<<1)|(z>>k+3&1))*17 for k in(8,4,0))
+            for yy in range(200):lp[yy]=list(cur)
             while W2(q)!=255:
-                y+=W2(q)
-                for k in range(4):w=W2(q+2+2*k);f=lambda n:(((n&7)<<1)|(n>>3))*17;cur[12+k]=(f(w>>8&15),f(w>>4&15),f(w&15))
+                y+=W2(q)&255
+                f=lambda n:(((n&7)<<1)|(n>>3))*17;g=lambda w:(f(w>>8&15),f(w>>4&15),f(w&15));z=W2(q+2)
+                if z&0x8000:cur[5]=g(z)
+                else:
+                    for k in range(4):cur[12+k]=g(W2(q+2+2*k))
+                    if W2(q+8)&0x8000 and 'NBLU' in sy:cur[5]=g(W2(sy['NBLU']))
                 for yy in range(y,200):lp[yy]=list(cur)
                 q+=10
     im=Image.new('RGB',(320,200));px=im.load()

@@ -29,6 +29,12 @@ Replace `port/art/sheet.png`, set each drawing's box and height in `port/art/ite
 Colours 0 to 11 are chosen again for each stage from the drawings used on it; 12 to 15 belong to the road.
 `port/art/preview.png` shows the result. This step also needs `numpy`, `opencv-python` and Pillow.
 
+## Sky, ground and road colours
+
+`port/art/light.py` holds them for each stage as (seconds, colours) entries: the sky with its 16-band gradient, and
+ground and road for normal, alternative and tunnel stretches. `port/readlight.py chart.png` turns a colour chart like
+`port/art/light/default.png` into entries for it.
+
 ## How it fits together
 
 | File (in `port/`) | Job |
@@ -38,6 +44,7 @@ Colours 0 to 11 are chosen again for each stage from the drawings used on it; 12
 | `ovr.py`, `hot.py` | Routines replaced by hand-written 68000, and hooks for the wider picture |
 | `mkvid.py` | Generates palettes, sound tables, and the CPC-to-STE converter still used for the title and briefing screens |
 | `mkart.py`, `art/` | Turns the artwork sheet into STE sprites at ten sizes and picks a palette for each stage |
+| `mklight.py` | Turns `art/light.py` into tables |
 | `hudtab.py` | Layout and colours of the on-screen read-outs |
 | `joy.py` | On-screen prompts for the joystick, and the missing roof on stage 3 |
 | `st/main.s` | Start-up, interrupts, joystick, sound, exit |

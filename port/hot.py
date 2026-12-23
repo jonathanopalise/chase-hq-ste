@@ -766,4 +766,5 @@ item(0x25d9,1,'	move.w #0x273e,{HL}',3,0x1404)
 item(0x26e0,0,'	moveq #0,%d0',1,0x28b4)
 item(0x2723,1,'	moveq #0,%d0',1,0x28b4)
 ov(0x3660,NATW('	NCALL NROAD\n	tst.b NFND\n	jbne L36a3')+'	move.b 10(%a2),(%a6)\n	move.b {HL},1(%a6)\n	move.w (%a6),{HL}',next=(0x3663,0x36a3),use=ALLU,de={'H'})
+ov(0x0723,'\n	st LTTL			| the title screen: the light stands still\n	move.b '+R(0x1647)+',%d0',next=(0x0726,),use=ALLU,de={'A'})
 SKIP=[0x4a45,0x4a46,0x4a7b,0x4a9d,0x4abf,0x4004,0x4011,0x401b,0x4020,0x5213,0x5222,0x4d21,0x4d22]+[9782, 9783, 9900, 9901, 9796, 9763, 9764, 10093, 10285, 10299, 10300, 10302, 10229, 10296, 10297, 10310, 10311, 10418, 10419, 10590, 10591, 10767, 10768, 10989, 10990, 9484, 9532, 12778, 12794, 14180, 14217, 14223, 14226]

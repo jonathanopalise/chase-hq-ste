@@ -114,7 +114,20 @@ NKW:	.space 2
 a_L:	.space 2
 a_R:	.space 2
 a_S:	.space 2
-NPALP:	.space 24
+NPALP:	.space 26
+NBLU:	.space 2
+NTOP:	.space 2
+NHZN:	.space 2
+NSKE:	.space 2
+LTTL:	.space 2
+LCLK:	.space 2
+LSTP:	.space 2
+LVBL:	.space 2
+LGTC:	.space 4
+LGGC:	.space 4
+LGRC:	.space 4
+LCUR:	.space 58
+LSTE:	.space 58
 	.balign 4
 NRMAX = 250
 | buffer record: valid, sky colour, sky lines.w, first ground line.w, -, rectangles: count.w, then column, words, line, lines
@@ -125,8 +138,8 @@ NVEND:
 NCM:	.space 84
 NCC:	.space 84
 NKEY:	.space 512
-NBND0:	.space 1320
-NBND1:	.space 1320
+NBND0:	.space 1540
+NBND1:	.space 1540
 NTB:	.space 1024
 NTM:	.space 256
 NHM:	.space 2880

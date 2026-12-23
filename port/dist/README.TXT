@@ -1,7 +1,7 @@
 CHASE H.Q. - Amstrad CPC version, recompiled for the Atari STE
 ==============================================================
 
-Needs:  Atari STE, 1 MB RAM (835K free), colour/TV display (50 Hz).
+Needs:  Atari STE, 1 MB RAM (840K free), colour/TV display (50 Hz).
 
 Running it
   CHASEHQ.PRG   copy to a hard disk or floppy and double-click it
@@ -30,8 +30,10 @@ Differences from the CPC
     its stripes made by Timer B colour changes, and the blitter draws the
     objects. The roadside scenery is new; the cars, gantry, tunnel lamps
     and background are still the CPC's, as stand-ins.
+  - The sky is a gradient, and the colours of sky, ground and road change
+    during the first minute of each stage.
   - There is no speed limiter. Game speed follows the frame rate, which
-    averages about 8.4 to 9.4 frames a second depending on the stage.
+    averages about 8 to 9 frames a second depending on the stage.
   - All levels are in memory, so there is no loading between stages.
   - Speech and crash/turbo effects play as DMA samples in the background;
     on the CPC the game froze while they played.

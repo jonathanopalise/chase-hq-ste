@@ -125,8 +125,8 @@ def main():
         # colour 5 must be the sky and 2 is white for the text; the rest go anywhere
         rest=P[3:];pal=[P[0],None,P[2],None,None,P[1]]+[None]*6;it=iter(sorted(rest,key=lambda c:lab(c)[0]))
         pal=[c if c else next(it) for c in pal]
-        PA=np.array(pal);use=[i for i in range(12) if i!=5]
-        # sprites avoid the sky colour itself unless it is really the nearest
+        PA=np.array(pal);PS=PA.copy();PS[5]=(0,0,0);use=[i for i in range(12) if i!=5]
+        # drawings never use colour 5: above the horizon it is the changing sky
         pen=[0 if p<2 else int(near(np.array(CPC[p]),PA)) for p in range(16)]
         pen[2]=2
         def text(p,avoid):                                # text must stand out from the sky and from each other
@@ -140,8 +140,8 @@ def main():
                 if key in sprites:continue
                 M=master(e[3]);M=M[:,::-1] if mir else M;z=[]
                 for (ww,hh) in e[5]:
-                    if ITEMS[e[3]].get('thin'):c,o=scale_thin(M,ww,hh,PA);z.append(np.where(o,c,-1));continue
-                    c,o=scale(M,ww,hh);z.append(np.where(o,near(c,PA),-1))
+                    if ITEMS[e[3]].get('thin'):c,o=scale_thin(M,ww,hh,PS);z.append(np.where(o,c,-1));continue
+                    c,o=scale(M,ww,hh);z.append(np.where(o,near(c,PS),-1))
                 sprites[key]=z
         # ---- output
         st=lambda v:((v//17)>>1)|((v//17)&1)<<3

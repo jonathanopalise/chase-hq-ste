@@ -29,6 +29,12 @@ real TOS ROM yet.** The program start-up was tested against a small stand-in for
    `port/art/sheet.png`. Each is stored at ten sizes, and each stage has its own palette, worked out from the sheet at
    build time. The tunnel lamp and overhead gantry are still the CPC's, as are the cars and background.
 
+8. **Changing light.** A 16-band sky gradient rises from the horizon, and the sky, ground and road colours move through
+   eight sets during the first minute of a stage. It costs about 4 to 6% of the speed: stages 1 to 5 now run at 8.9,
+   8.6, 8.5, 8.7 and 8.1 in the test above.
+
+![The eight steps on stage 1](docs/sky.png)
+
 ![Stages 1, 3, 4 and 5 with the new artwork](docs/new-scenery.png)
 
 ![Wide view, before the dashboard was removed](docs/wide-view.png)
@@ -60,7 +66,7 @@ On stage 1 the largest single cost is now the sprite blits, at about a fifth of 
 - `flick.sh` records the emulator's real output frame by frame. It found two faults that memory dumps had hidden: the
   old screen was reused one frame too early, and up to 38% of frames had a stripe edge coloured late. After the fixes,
   about 23,000 frames on the title screen and all five stages show neither.
-- The program needs about 832K of free memory. It has not been tried on a 1 MB machine with a real TOS.
+- The program needs about 838K of free memory. It has not been tried on a 1 MB machine with a real TOS.
 
 ## Next
 
