@@ -74,7 +74,7 @@ now run at 9.2, 8.9, 8.6, 8.9 and 8.4 in the shorter test.
 - `flick.sh` records the emulator's real output frame by frame. It found two faults that memory dumps had hidden: the
   old screen was reused one frame too early, and up to 38% of frames had a stripe edge coloured late. After the fixes,
   about 23,000 frames on the title screen and all five stages show neither.
-- The program needs about 690K of free memory. The CPC's memory is moved into place over its own starting copy, and the
+- The program needs about 723K of free memory. The CPC's memory is moved into place over its own starting copy, and the
   gaps its 64K alignment leaves hold the second screen and converted sprites. `ltest.sh` checks nine load positions. It has not been tried on a 1 MB machine with a real TOS.
 
 ## Damage meter
@@ -94,6 +94,13 @@ The CPC game has no high score. This one keeps the best score until the program 
 
 On the short test stages 1 to 5 went from 9.2, 8.9, 8.6, 8.9 and 8.4 to 10.3, 9.7, 9.0, 9.9 and 9.0 frames a second, and the
 program needs 690K instead of 725K.
+
+## Backdrops
+
+Stage 1 has a drawn backdrop of 768 x 48 pixels; the other stages still have the CPC's hills. The game stops drawing its 24 lines
+of hills once a crest hides them, so a taller backdrop takes its place from the horizon instead (`NBGTL` in `st/nat.s`). It has
+three colours to itself: 12 to 14 are yellow, red and orange for the read-outs down to line 47, the backdrop's own from line 48,
+and the road's below the horizon. Stage 1 went from 10.3 to 9.9 frames a second on the short test. The program needs 723K.
 
 ## Next
 

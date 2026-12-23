@@ -40,7 +40,10 @@ for b in blk[1:]:
             while W2(q)!=255:
                 y+=W2(q)&255
                 f=lambda n:(((n&7)<<1)|(n>>3))*17;g=lambda w:(f(w>>8&15),f(w>>4&15),f(w&15));z=W2(q+2)
-                if z&0x8000:cur[5]=g(z)
+                if z&0x8000:
+                    cur[5]=g(z)
+                    if W2(q+4)&0x8000 and 'NBGX' in sy:
+                        for k in range(3):cur[12+k]=g(W2(q+4+2*k))
                 else:
                     for k in range(4):cur[12+k]=g(W2(q+2+2*k))
                     if W2(q+8)&0x8000 and 'NBLU' in sy:cur[5]=g(W2(sy['NBLU']))

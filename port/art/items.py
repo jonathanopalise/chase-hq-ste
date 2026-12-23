@@ -29,3 +29,9 @@ USE={2:'post',3:'tree',4:'bush',5:'lamp',6:'pole',7:'left',8:'right',9:'pillar',
 WHERE={2:[(1,3),(2,3),(3,3),(4,3),(5,3)],3:[(1,4)],4:[(1,5)],5:[(1,6),(5,5)],6:[(1,7),(3,5),(3,6),(5,7)],7:[(1,8),(4,8)],8:[(1,9),(4,9)],9:[(2,4),(5,6)],
  10:[(2,5)],11:[(2,6)],12:[(2,7),(4,7)],14:[(3,4)],15:[(4,4),(4,5)],16:[(4,6)],17:[(5,4)]}
 ROAD={'A':[(s,0x56a1) for s in (1,2,3,4,5)],'B':[(1,0x6ded),(3,0x7666)],'C':[(4,0x7450)]}
+# backdrops: stage -> picture, 768 pixels wide and up to 48 lines high; SKYC in it is see-through. BACKX = colours it has to
+# itself, besides the stage's shared ones (up to 4: 12 to 15, which the road and the read-outs do not need there).
+# A stage without one, or whose picture is missing, keeps the CPC's hills
+BACK={1:'backdrop1.png'}
+SKYC=(148,214,247)
+BACKX=3

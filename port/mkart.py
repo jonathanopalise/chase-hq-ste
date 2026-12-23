@@ -9,6 +9,7 @@ from items import *
 import audit,mkcar
 LEV=(84,70,58,48,40,33,27,22,17,12)      # sizes, in the units of the game's own perspective table (74 = "nearest size")
 SKY=(0,0,255)
+BACKW,BACKHUE=4500,2.2                              # how much a backdrop counts when the stage's colours are chosen
 # colour 11 belongs to the damage meter, whose cells all change together: light, moderate, serious damage
 METER=11;DAMAGE=((0,221,0),(255,136,0),(238,0,0))
 rgb=np.array(Image.open('art/'+SHEET).convert('RGB')).astype(int);bg=rgb[-1,-1];op=(rgb!=bg).any(2)
@@ -72,6 +73,30 @@ def choose(col,w,fixed,n):
             C[j]=np.average(X[k==j],axis=0,weights=w[k==j]) if s>0 else X[(((X[:,None]-C)**2).sum(-1).min(1)*w).argmax()]
     idx=[int(((ALAB-c)**2).sum(1).argmin()) for c in C[len(F):]]
     return [tuple(f) for f in fixed]+[tuple(int(v) for v in ALL[i]) for i in idx]
+def choose2(col,w,cb,wb,fixed,n,m):
+    """the same for a stage with a backdrop (cb, wb): n shared colours, plus m that only the backdrop may use. Hue counts for
+    more in the backdrop, or its browns and greens would all end up grey. The best of many random starts"""
+    H=np.array([1,BACKHUE,BACKHUE]);X=lab(col);w=np.asarray(w,float);wb=np.asarray(wb,float)
+    u,k=np.unique(np.round(X*60).astype(int),axis=0,return_inverse=True);k=k.ravel();W=np.bincount(k,w);X=np.stack([np.bincount(k,w*X[:,i])/W for i in range(3)],1)
+    Y=lab(cb);F=lab(fixed);f=len(F);rng=np.random.default_rng(1);best=None;al=np.vstack([X,Y]);pr=np.concatenate([W,wb]);pr=pr/pr.sum()
+    for _ in range(60):
+        A=np.vstack([F,al[rng.choice(len(al),n-f,replace=False,p=pr)],Y[rng.choice(len(Y),m,replace=False,p=wb/wb.sum())]])
+        for _ in range(40):
+            dx=((X[:,None]-A[:n])**2).sum(-1);k=dx.argmin(1);dy=(((Y[:,None]-A)*H)**2).sum(-1);r=dy.argmin(1)
+            for j in range(f,n+m):
+                a,b=k==j,r==j;t=W[a].sum()+wb[b].sum()
+                if t>0:A[j]=((X[a]*W[a][:,None]).sum(0)+(Y[b]*wb[b][:,None]).sum(0))/t
+        e=(dx.min(1)*W).sum()+(dy.min(1)*wb).sum()
+        if best is None or e<best[0]:best=e,A
+    g=[tuple(int(v) for v in ALL[int(((ALAB-c)**2).sum(1).argmin())]) for c in best[1][f:]]
+    return [tuple(c) for c in fixed]+g[:n-f],g[n-f:]
+def nearb(c,P):H=np.array([1,BACKHUE,BACKHUE]);return (((lab(c)[...,None,:]-lab(P))*H)**2).sum(-1).argmin(-1)
+def backdrop(L):
+    """picture as an array, and which pixels are not sky"""
+    f='art/'+BACK.get(L,'')
+    if L not in BACK or not os.path.exists(f):return None
+    a=np.array(Image.open(f).convert('RGB')).astype(int);assert a.shape[1]==768 and a.shape[0]<=48,a.shape
+    return a,(a!=SKYC).any(2)
 def centre(L,ty,left):
     """middle and inner edge of the CPC's item, relative to the road edge position, by perspective size"""
     m=audit.ram(L-1);W=lambda a:m[a]|m[a+1]<<8;t=W(0x5bd4 if left else 0x5bce)+7*ty;D,H=W(t),W(t+2);o=[]
@@ -122,11 +147,16 @@ def main():
                 c,o=scale(M,ww,hh);p=c[o];cols.append(p);w.append(np.full(len(p),wt*(3000/max(len(p),600))**.5*(1 if len(p)>400 else .6)))
         if CX:                                            # the player's car, on every stage
             for p,wt in zip(CX,(1.3,2.)):cols.append(p);w.append(np.full(len(p),wt))
-        hc=hills(L);s=sum(hc.values())
+        BD=backdrop(L);hc={} if BD else hills(L);s=sum(hc.values())
         for p,k in hc.items():cols.append(np.array([CPC[p]],float));w.append([2000*k/s])
         for p,k in {1:1,2:.8,14:.35,15:.4,6:.1,7:.1}.items():cols.append(np.array([CPC[p]],float));w.append([1500*k])      # cars, for now
         FIX=[tuple(int(c,16)*17 for c in s) for s in mkcar.K.KEEP] if CX else []
-        P=choose(np.vstack(cols),np.concatenate(w),[(0,0,0),SKY,(255,255,255)]+FIX,11)
+        fx=[(0,0,0),SKY,(255,255,255)]+FIX;BX=[]
+        if BD:
+            from collections import Counter
+            bc=Counter(map(tuple,BD[0][BD[1]]));t=sum(bc.values());cb=np.array(list(bc),float);wb=np.array([BACKW*v/t for v in bc.values()])
+            P,BX=choose2(np.vstack(cols),np.concatenate(w),cb,wb,fx,11,BACKX)
+        else:P=choose(np.vstack(cols),np.concatenate(w),fx,11)
         # colour 5 must be the sky and 2 is white for the text; the rest go anywhere
         rest=P[3:];pal=[P[0],None,P[2],None,None,P[1]]+[None]*5+[DAMAGE[0]];it=iter(sorted(rest,key=lambda c:lab(c)[0]))
         pal=[c if c else next(it) for c in pal]
@@ -144,6 +174,19 @@ def main():
                     if ITEMS[e[3]].get('thin'):c,o=scale_thin(M,ww,hh,PS);z.append(np.where(o,c,-1));continue
                     c,o=scale(M,ww,hh);z.append(np.where(o,near(c,PS),-1))
                 sprites[key]=z
+        if BD:                                            # colour 5 = sky; its own colours are 12 and up
+            idx=[0,1,2,3,4,6,7,8,9,10]+[12+i for i in range(len(BX))];q=np.array(idx)[nearb(BD[0].astype(float),np.array([pal[i] if i<12 else BX[i-12] for i in idx]))]
+            q[~BD[1]]=5;bits=1<<np.arange(15,-1,-1);v=[]
+            for row in q:
+                for g in range(48):
+                    for p in range(4):v.append(int(((row[g*16:g*16+16]>>p&1)*bits).sum()))
+            enc=lambda c:((c[0]//17)>>1|(c[0]//17&1)<<3)<<8|((c[1]//17)>>1|(c[1]//17&1)<<3)<<4|((c[2]//17)>>1|(c[2]//17&1)<<3)
+            xs=[enc(c) for c in BX]+[0xfff]*(4-len(BX));xs[0]|=0x8000
+            out.append('	.balign 2\nABGP%d:	.dc.w %s	| lines, own colours\n'%(L,','.join('0x%x'%x for x in [len(q)]+xs)))
+            out+=['	.dc.w '+','.join('0x%x'%x for x in v[i:i+24]) for i in range(0,len(v),24)]
+            cm={5:SKYC,**{i:pal[i] for i in range(12) if i!=5},**{12+i:c for i,c in enumerate(BX)}};im=np.array([cm[i] for i in q.ravel()],np.uint8).reshape(q.shape+(3,))
+            Image.fromarray(np.vstack([BD[0].astype(np.uint8),im])).save('art/backpreview%d.png'%L);print('  backdrop: own colours',' '.join('%x%x%x'%tuple(v//17 for v in c) for c in BX),'error %.1f'%(1e4*((lab(BD[0][BD[1]])-lab(im[BD[1]]))**2).sum(1).mean()))
+        else:out.append('ABGP%d = 0'%L)
         # ---- output
         st=lambda v:((v//17)>>1)|((v//17)&1)<<3
         out.append('	.balign 2\nAPAL%d:	.dc.w '%L+','.join('0x%x'%(st(r)<<8|st(g)<<4|st(b)) for r,g,b in pal))
@@ -165,7 +208,7 @@ def main():
     st=lambda v:((v//17)>>1)|((v//17)&1)<<3
     out.append('ADMG:	.dc.w '+','.join('0x%x'%(st(r)<<8|st(g)<<4|st(b)) for r,g,b in DAMAGE))
     out.append('ALEV:	.byte '+','.join(str((LEV[i]+LEV[i+1]+1)//2) for i in range(len(LEV)-1))+',0\n	.balign 2')
-    for t in('APAL','APEN','ALST','ACAR'):out.append(t+':	.dc.l '+','.join(t+str(i) for i in range(1,6)))
+    for t in('APAL','APEN','ABGP','ALST','ACAR'):out.append(t+':	.dc.l '+','.join(t+str(i) for i in range(1,6)))
     open('st/art.s','w').write('| generated by mkart.py from art/%s\n'%SHEET+'\n'.join(out)+'\n'+CT);print('sprite data',total)
     # ---- preview
     im=Image.new('RGB',(1500,5*250),(60,90,60));d=ImageDraw.Draw(im);y=4

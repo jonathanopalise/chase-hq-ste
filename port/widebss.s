@@ -88,6 +88,10 @@ NYMIN:	.space 2
 NY:	.space 2
 NCNT:	.space 2
 NBGOK:	.space 2
+NBGH:	.space 2
+NBGS:	.space 2
+NBGA:	.space 4
+NBGX:	.space 8
 NBO:	.space 2
 NBX:	.space 2
 NS_X:	.space 2
@@ -153,7 +157,7 @@ NTM:	.space 256
 NHM:	.space 2880
 NHC:	.space 11520
 NHG:	.space 288
-NBG:	.space 24*552+16
+NBG:	.space 48*552+16
 NHASH:	.space 12288
 SBT:	.space 2048
 NHEAP:	.space 12000

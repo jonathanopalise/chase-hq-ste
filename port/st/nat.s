@@ -55,6 +55,8 @@ NSTAGE:	movem.l %d0-%d5/%a0-%a3,-(%sp)
 	lea LGR,%a0
 	move.l (%a0,%d0.w),LGRC
 	jbsr LRESET
+	lea ABGP,%a0
+	move.l (%a0,%d0.w),NBGA
 	move.w %d0,-(%sp)
 	lea APEN,%a0
 	movea.l (%a0,%d0.w),%a2
@@ -713,7 +715,30 @@ BGW = 768
 BGB = (BGW+336)/2
 NBGMK:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	st NBGOK
-	lea 0x59ab-0x8000(%a5),%a2
+	clr.w NBGH
+	move.l NBGA,%d0
+	jbeq 6f
+	movea.l %d0,%a0			| a drawn backdrop: lines, four colours, then 768 pixels a line
+	lea NBG,%a1
+	move.w (%a0)+,%d7
+	move.w %d7,NBGH
+	move.l (%a0)+,NBGX
+	move.l (%a0)+,NBGX+4
+	subq.w #1,%d7
+4:	movea.l %a0,%a2
+	moveq #BGW/32-1,%d6
+5:	move.l (%a0)+,(%a1)+
+	move.l (%a0)+,(%a1)+
+	move.l (%a0)+,(%a1)+
+	move.l (%a0)+,(%a1)+
+	dbra %d6,5b
+	move.w #(BGB-BGW/2)/4-1,%d6	| its start again
+5:	move.l (%a2)+,(%a1)+
+	dbra %d6,5b
+	dbra %d7,4b
+	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+6:	lea 0x59ab-0x8000(%a5),%a2
 	lea NBG+23*BGB,%a3		| the game stores the lowest row first
 	lea NTB,%a4
 	moveq #23,%d7
@@ -746,13 +771,8 @@ NBGMK:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	dbra %d7,1b
 	movem.l (%sp)+,%d0-%d7/%a0-%a4
 	rts
-| hills (hook 4d11): d0 = playfield line of the lowest row, d1 = its row, d2 = rows, d3 = first column's offset 0..21
-NHILL:	movem.l %d0-%d7/%a0-%a4,-(%sp)
-	tst.b NBGOK
-	jbne 1f
-	jbsr NBGMK
-1:	| turn the wrapped offset into a heading
-	move.w %d3,%d4
+| the game's wrapped offset (d3, a step is four pixels, 22 of them) -> d4 = left edge of the screen in the backdrop
+NBGHD:	move.w %d3,%d4
 	sub.w NBO,%d4
 	move.w %d3,NBO
 	cmp.w #11,%d4
@@ -772,16 +792,9 @@ NHILL:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	sub.w #32,%d4			| the game's window starts 32 pixels in
 	jbpl 1f
 	add.w #BGW,%d4
-1:	move.w %d0,NHZN			| the horizon: the line below their lowest row, whether that is hidden or not
-	add.w %d1,NHZN
-	add.w #SKYL+1,NHZN
-	neg.w %d1
-	add.w #24,%d1
-	sub.w %d2,%d1			| bitmap row of the top line
-	| d2 rows ending at line d0
-	add.w #SKYL,%d0
-	sub.w %d2,%d0
-	addq.w #1,%d0			| top line
+1:	rts
+| d2 lines of the backdrop from its line d1 on, at screen line d0, from its column d4 on
+NBGDR:
 	lea NBG,%a0
 	mulu #BGB,%d1
 	adda.l %d1,%a0
@@ -824,8 +837,90 @@ NHILL:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	moveq #0,%d0
 	moveq #20,%d1
 	jbsr NMARK
+9:	rts
+| hills (hook 4d11): d0 = playfield line of the lowest row, d1 = its row, d2 = rows, d3 = first column's offset 0..21
+NHILL:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	tst.b NBGOK
+	jbne 1f
+	jbsr NBGMK
+1:	tst.w NBGH
+	jbeq 1f				| drawn backdrops are taller: NSKY does them
+	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+1:	jbsr NBGHD
+	move.w %d0,NHZN			| the horizon: the line below their lowest row, whether that is hidden or not
+	add.w %d1,NHZN
+	add.w #SKYL+1,NHZN
+	neg.w %d1
+	add.w #24,%d1
+	sub.w %d2,%d1			| bitmap row of the top line
+	| d2 rows ending at line d0
+	add.w #SKYL,%d0
+	sub.w %d2,%d0
+	addq.w #1,%d0			| top line
+	jbsr NBGDR
 9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
 	rts
+| a drawn backdrop (from NSKY): it can still show above a crest that hides all 24 lines of the CPC's hills, so its place comes
+| from the horizon. d1 = lowest line of the sky, moved up to where the backdrop begins
+NBGTL:	tst.b NBGOK
+	jbne 1f
+	jbsr NBGMK
+1:	tst.w NBGH
+	jbeq 9f
+	move.b 0x4d45-0x8000(%a5),%d0	| tunnel
+	or.b 0x4561-0x8000(%a5),%d0
+	btst #0,%d0
+	jbne 9f
+	movem.l %d2-%d4/%a4,-(%sp)
+	move.w %d1,-(%sp)
+	moveq #22,%d3
+	moveq #0,%d0
+	move.b 0x4cc4-0x8000(%a5),%d0
+	sub.w %d0,%d3
+	jbsr NBGHD			| d4 = column
+	move.w (%sp)+,%d1
+	moveq #0,%d2
+	move.b 0x4c7f-0x8000(%a5),%d2	| height of the road
+	moveq #127,%d3
+	sub.w %d2,%d3
+	move.b 0x1694-0x8000(%a5),(%a6)	| height of the horizon
+	move.b 0x1693-0x8000(%a5),1(%a6)
+	sub.w (%a6),%d2			| lines hidden behind the crest
+	jbpl 1f
+	moveq #0,%d2
+1:	moveq #24,%d0			| lines the CPC had
+	sub.w %d2,%d0
+	jbpl 1f
+	moveq #0,%d0
+1:	cmp.w %d3,%d0
+	jble 1f
+	move.w %d3,%d0
+1:	add.w %d1,%d0			| lowest line that shows
+	move.w %d0,%d3
+	add.w %d2,%d3
+	add.w #SKYL+1,%d3
+	move.w %d3,NHZN
+	neg.w %d2
+	add.w NBGH,%d2			| lines that show
+	jble 8f
+	add.w #SKYL+1,%d0
+	sub.w %d2,%d0			| first one on the screen
+	moveq #0,%d3			| and in the picture
+	cmp.w #HSPLY,%d0
+	jbge 1f
+	moveq #HSPLY,%d3		| not among the read-outs: its own colours begin below them
+	sub.w %d0,%d3
+	sub.w %d3,%d2
+	jble 8f
+	moveq #HSPLY,%d0
+1:	move.w %d3,%d1
+	move.w %d0,-(%sp)
+	jbsr NBGDR
+	move.w (%sp)+,%d1
+	sub.w #SKYL+1,%d1
+8:	movem.l (%sp)+,%d2-%d4/%a4
+9:	rts
 | sky (hook 4d4f): d0.b = CPC colour, d1 = playfield line of its lowest line
 NSKY:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	movea.l NBUF,%a4
@@ -833,6 +928,7 @@ NSKY:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	cmp.b #0xc0,%d0
 	jbne 1f
 	moveq #0,%d4
+1:	jbsr NBGTL
 1:	add.w #SKYL+1,%d1		| number of sky lines
 	move.w %d1,%d3
 	move.w 2(%a4),%d2
@@ -1657,6 +1753,8 @@ NEND:	| read-outs over anything that was touched
 	| four ground colours; there the last one has bit 15 set when colour 5 has to go back from sky to blue, and the one
 | before it when colour 11 changes from the damage meter's to the red of the bottom line
 HREDY = 160
+| a sky band's second word has bit 15 set when 12 to 14 change with it, from the read-outs' to the backdrop's own colours
+HSPLY = 48
 	movea.l 0x34(%sp),%a5
 	jbsr LTICK
 	lea NBND0,%a0
@@ -1667,6 +1765,7 @@ HREDY = 160
 	moveq #0,%d6			| line of the last change
 	move.w NYMIN,%d0
 	add.w #SKYL,%d0			| first line of the ground
+	clr.b NBGS
 	movea.l NBUF,%a4
 	move.w #0xfff,NSKE
 	clr.b NRED+1
@@ -1674,7 +1773,10 @@ HREDY = 160
 	jbne 1f
 	st NSKV
 1:	tst.b NSKV
-	jbeq 4f				| no sky: in a tunnel
+	jbne 1f
+	st NBGS
+	jbra 4f				| no sky: in a tunnel
+1:
 	move.w #0x8fff,NSKE
 	lea LSTE,%a1
 	move.w (%a1)+,%d3		| colour so far
@@ -1690,17 +1792,22 @@ HREDY = 160
 	jbge 4f
 	cmp.w #2,%d1
 	jblt 3f
-	move.w %d4,%d3
+	cmp.w #HSPLY,%d1
+	jble 21f
+	jbsr NBGSP			| the backdrop's own colours come first
+21:	move.w %d4,%d3
 	move.w %d1,%d5
 	sub.w %d6,%d5
 	move.w %d1,%d6
 	move.w %d5,(%a0)+
 	or.w #0x8000,%d4
 	move.w %d4,(%a0)+
-	addq.l #6,%a0
+	clr.w (%a0)+
+	addq.l #4,%a0
 3:	addq.w #4,%d1
 	dbra %d2,2b
-4:	| the ground: three bytes a line, by the CPC's patterns
+4:	jbsr NBGSP
+	| the ground: three bytes a line, by the CPC's patterns
 	lea NKEY,%a1
 	move.w NYMIN,%d1
 	lsl.w #2,%d1
@@ -1883,6 +1990,26 @@ NFADE:	move.w #8,%d7
 	dbra %d1,6b
 	jbra 5b
 9:	rts
+| list entry for the backdrop's own colours, once, if it has any: a0 = list, d3 = colour 5 so far, d6 = line of the last entry
+NBGSP:	tst.w NBGH
+	jbeq 9f
+	tst.b NBGS
+	jbne 9f
+	st NBGS
+	moveq #HSPLY,%d5
+	sub.w %d6,%d5
+	jbne 1f
+	move.l NBGX,-6(%a0)		| together with the band that begins there
+	move.w NBGX+4,-2(%a0)
+	rts
+1:	move.w %d5,(%a0)+
+	move.w %d3,%d5
+	or.w #0x8000,%d5
+	move.w %d5,(%a0)+
+	move.l NBGX,(%a0)+
+	move.w NBGX+4,(%a0)+
+	moveq #HSPLY,%d6
+9:	rts
 NHUDC:	.dc.w 0xff0,0xf00,0xfc3,0xfff,0xf00
 NDIMC:	cmp.w #8,%d7			| d0 = STE colour times d7/8
 	jbeq 9f
@@ -1999,7 +2126,12 @@ TIMB:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	move.w NRDN,0xffff8256.w
 	bra.s 6f
 5:	move.w %d1,0xffff824a.w
-	addq.l #8,%a0
+	addq.l #2,%a0
+	tst.w (%a0)
+	bpl.s 52f
+	move.l (%a0),0xffff8258.w
+	move.w 4(%a0),0xffff825c.w
+52:	addq.l #6,%a0
 6:	move.w (%a0)+,%d1
 	cmp.b #1,%d1
 	beq.s 2b

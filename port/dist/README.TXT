@@ -1,7 +1,7 @@
 CHASE H.Q. - Amstrad CPC version, recompiled for the Atari STE
 ==============================================================
 
-Needs:  Atari STE, 1 MB RAM (690K free), colour/TV display (50 Hz).
+Needs:  Atari STE, 1 MB RAM (725K free), colour/TV display (50 Hz).
 
 Running it
   CHASEHQ.PRG   copy to a hard disk or floppy and double-click it
@@ -32,6 +32,7 @@ Differences from the CPC
     objects. The roadside scenery and your car are new; other
     cars, gantry, tunnel lamps
     and background are still the CPC's, as stand-ins.
+  - Stage 1 has a new city skyline instead of the CPC's hills.
   - The damage meter is new: one cell per hit, and the whole strip turns
     from green to orange to red.
   - The sky is a gradient, and the colours of sky, ground and road change
