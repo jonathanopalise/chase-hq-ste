@@ -228,6 +228,7 @@ NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	lea NBUF1,%a4
 2:	move.l %d1,NSCR
 	move.l %a4,NBUF
+	st 6(%a4)			| holds a picture of the road, whatever NSTAGE says later
 	lea 8(%a4),%a0
 	move.l %a0,NRL
 	| read-outs: find what changed
@@ -2155,8 +2156,9 @@ NOLD:	jbsr LRESET			| a briefing: the next picture of the road starts a stage
 	beq.s 1f
 	lea NBUF1,%a0
 	lea LINE1,%a1
-1:	tst.b (%a0)
+1:	tst.b 6(%a0)
 	beq.s 9f
+	clr.b 6(%a0)
 	clr.b (%a0)
 	move.w #255,%d0
 2:	clr.l (%a1)+
