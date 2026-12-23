@@ -117,6 +117,7 @@ a_S:	.space 2
 NPALP:	.space 26
 NBLU:	.space 2
 NTOP:	.space 2
+NSKV:	.space 2
 NHZN:	.space 2
 NSKE:	.space 2
 LTTL:	.space 2
@@ -126,8 +127,8 @@ LVBL:	.space 2
 LGTC:	.space 4
 LGGC:	.space 4
 LGRC:	.space 4
-LCUR:	.space 58
-LSTE:	.space 58
+LCUR:	.space 60
+LSTE:	.space 60
 	.balign 4
 NRMAX = 250
 | buffer record: valid, sky colour, sky lines.w, first ground line.w, -, rectangles: count.w, then column, words, line, lines

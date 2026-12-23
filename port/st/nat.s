@@ -221,6 +221,7 @@ NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	st NDRV
 	st SKYF
 	clr.w NHZN
+	clr.b NSKV
 	move.w CUR,%d0
 	move.l SCR0,%d1
 	lea NBUF0,%a4
@@ -1555,8 +1556,10 @@ NTUN:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	jbmi 9f
 	| the rest in one go
 	moveq #5,%d4
+	st NSKV				| there is sky above the wall
 	cmp.b #0xc0,%d3
 	jbne 6f
+	sf NSKV
 	moveq #0,%d4
 6:	move.w %d2,%d3
 	addq.w #1,%d3
@@ -1718,7 +1721,10 @@ NEND:	| read-outs over anything that was touched
 	movea.l NBUF,%a4
 	move.w #0xfff,NSKE
 	cmp.b #5,1(%a4)
-	jbne 4f				| black sky: in a tunnel
+	jbne 1f
+	st NSKV
+1:	tst.b NSKV
+	jbeq 4f				| no sky: in a tunnel
 	move.w #0x8fff,NSKE
 	lea LSTE,%a1
 	move.w (%a1)+,%d3		| colour so far
@@ -1785,7 +1791,11 @@ NEND:	| read-outs over anything that was touched
 	move.b (%a1),%d1
 	addq.l #2,%a1
 	add.w %d1,%d1
-	move.w (%a2,%d1.w),%d3		| kerb
+	move.w (%a2,%d1.w),%d3		| kerb: white, or red
+	cmp.w #0x400,%d3
+	bne.s 25f
+	move.w LSTE+58,%d3
+25:
 	cmp.l %d2,%d7
 	jbne 3f
 	cmp.w %d3,%d4
@@ -1842,8 +1852,7 @@ NEND:	| read-outs over anything that was touched
 	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 | fades: the original blacks out more and more pixels; here the colours are dimmed
-NFADE:	movea.l NBUF,%a4
-	move.w #8,%d7
+NFADE:	move.w #8,%d7
 	cmp.b #2,0x1766-0x8000(%a5)
 	jbne 3f
 	move.l %a5,%d0
@@ -1871,8 +1880,8 @@ NFADE:	movea.l NBUF,%a4
 	move.w %d0,(%a1)+
 	dbra %d1,4b
 	move.w NPALP+10,(%a1)		| colour 5 on the ground
-	cmp.b #5,1(%a4)
-	jbne 4f
+	tst.b NSKV
+	jbeq 4f
 	move.w LSTE,%d0			| and at the top of the sky
 	jbsr NDIMC
 	move.w %d0,NPALP+10
@@ -2127,7 +2136,7 @@ NROAD:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 
 | ---------------------------------------------------------------- light: sky, ground and road colours change with time
 | LCUR = colours now, plain $RGB: 17 of the sky (top, then its bands from the top down), then dark ground, light ground,
-| road beside dark, road beside light: normal, alternative, tunnel. LSTE = the same in the STE's bit order.
+| road beside dark, road beside light: normal, alternative, tunnel; then the kerb. LSTE = the same in the STE's bit order.
 LSPD = 10				| VBLs between two steps towards the next colours
 | start of a stage: straight to its first colours
 LRESET:	movem.l %d0-%d2/%a0-%a2,-(%sp)
@@ -2156,7 +2165,7 @@ LRESET:	movem.l %d0-%d2/%a0-%a2,-(%sp)
 	rts
 LCONV:	lea LCUR,%a0
 	lea LSTE,%a1
-	moveq #28,%d2
+	moveq #29,%d2
 1:	move.w (%a0)+,%d0
 	move.w %d0,%d1
 	lsr.w #1,%d0

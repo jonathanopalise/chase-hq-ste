@@ -6,6 +6,7 @@ Every list holds (seconds into the stage, colours) entries, up to 8 of them; the
   tarmac    2 colours: the road beside the dark ground stripe, the road beside the light one
   alt_*     the same for the alternative stretches (flag $C1 in the road data)
   tunnel_*  the same inside tunnels
+  kerb      1 colour: the red blocks of the kerb (the others are white)
 readlight.py turns a picture like art/light/default.png into 'sky', 'ground' and 'tarmac' entries.
 
 DEFAULT holds for all stages; put anything that differs for a stage in STAGE[number].
@@ -44,6 +45,7 @@ DEFAULT={
     'alt_tarmac': 'same',
     'tunnel_ground': 'cpc',
     'tunnel_tarmac': 'cpc',
+    'kerb': [(0, '630a00')],
 }
 STAGE={
     1: {},
