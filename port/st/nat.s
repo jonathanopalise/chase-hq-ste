@@ -63,11 +63,13 @@ NSTAGE:	movem.l %d0-%d5/%a0-%a3,-(%sp)
 	lea NTB,%a0
 	lea HBT+1024,%a1
 	jbsr NMKH
-	move.w (%sp)+,%d0
+	move.w (%sp),%d0
 	lea APEN,%a0
 	movea.l (%a0,%d0.w),%a2
 	lea NTB,%a0
 	jbsr NMKT
+	move.w (%sp)+,%d0
+	jbsr NCARM
 	clr.b NBUF0			| everything on both screens has to be drawn again
 	clr.b NBUF1
 	jbsr NFLUSH
@@ -1342,8 +1344,41 @@ NFIX:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	add.w #SKYL,%d1
 	move.w %d1,NS_B
 	move.w #199,NS_C
-	jbsr NSPR
-	movem.l (%sp)+,%d0-%d7/%a0-%a5
+	lea CARTAB,%a0			| part of the player's car?
+	move.w NS_SRC,%d0
+1:	move.w (%a0)+,%d1
+	jbeq 3f
+	cmp.w %d0,%d1
+	jbeq 2f
+	lea 12(%a0),%a0
+	jbra 1b
+2:	tst.b NS_M
+	jbeq 2f
+	addq.l #6,%a0			| facing the other way
+2:	move.w (%a0)+,%d1
+	add.w %d1,NS_X
+	move.w (%a0)+,%d1
+	add.w %d1,NS_B
+	move.w (%a0)+,%d1
+	jbmi 3f				| only moved
+	lsl.w #2,%d1
+	lea CARP,%a0
+	movea.l (%a0,%d1.w),%a0
+	move.w (%a0)+,%d0
+	move.w %d0,NS_PW
+	add.w #15,%d0
+	lsr.w #4,%d0
+	mulu #10,%d0
+	move.w %d0,NS_STR
+	move.w (%a0)+,NS_H
+	move.w (%a0)+,%d0
+	move.b %d0,NS_PL
+	move.l %a0,NS_P
+	clr.b NS_M
+	jbsr NBLIT
+	jbra 4f
+3:	jbsr NSPR
+4:	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 | ---------------------------------------------------------------- flat pieces
 | line d2 (screen), pixels d0..d1-1, CPC colour byte d3. all kept but d4
@@ -2254,3 +2289,94 @@ LTICK:	move.w VBLC,%d0
 LTT:	clr.b LTTL
 	rts
 	.include "light.s"
+| ---------------------------------------------------------------- the player's car: from its own 15 colours to this stage's
+| palette, both ways round. d0 = 4 x (stage - 1)
+NCARM:	movem.l %d0-%d7/%a0-%a6,-(%sp)
+	lea ACAR,%a0
+	movea.l (%a0,%d0.w),%a5		| colour for each of its colours; 255 = see-through
+	lea CARIMG,%a0
+	lea CARBUF,%a1
+	lea CARP,%a2
+1:	move.w (%a0)+,%d7		| width
+	jbeq 9f
+	move.w (%a0)+,NCMH
+	move.w (%a0)+,NCMM
+	movea.l (%a0)+,%a3
+	move.l %a1,(%a2)+
+	move.w %d7,(%a1)+
+	move.w NCMH,(%a1)+
+	move.l %a1,-(%sp)
+	addq.l #2,%a1
+	clr.l NCMO
+	clr.l NCMO+4
+2:	lea NCMR,%a4			| one row, a byte a pixel
+	move.w %d7,%d6
+	addq.w #1,%d6
+	lsr.w #1,%d6
+	subq.w #1,%d6
+3:	moveq #0,%d0
+	move.b (%a3)+,%d0
+	move.w %d0,%d1
+	lsr.w #4,%d0
+	and.w #15,%d1
+	move.b (%a5,%d0.w),(%a4)+
+	move.b (%a5,%d1.w),(%a4)+
+	dbra %d6,3b
+	lea NCMR,%a4
+	tst.w NCMM
+	jbeq 3f
+	adda.w %d7,%a4
+3:	move.w %d7,%d6			| pixels left
+4:	swap %d7
+	move.w #15,%d7
+5:	subq.w #1,%d6
+	jbmi 7f
+	tst.w NCMM
+	jbne 6f
+	move.b (%a4)+,%d0
+	jbra 61f
+6:	move.b -(%a4),%d0
+61:	jbmi 7f
+	add.w %d1,%d1			| solid
+	lsr.b #1,%d0
+	addx.w %d2,%d2
+	lsr.b #1,%d0
+	addx.w %d3,%d3
+	lsr.b #1,%d0
+	addx.w %d4,%d4
+	lsr.b #1,%d0
+	addx.w %d5,%d5
+	jbra 8f
+7:	add.w %d1,%d1			| see-through
+	addq.w #1,%d1
+	add.w %d2,%d2
+	add.w %d3,%d3
+	add.w %d4,%d4
+	add.w %d5,%d5
+8:	dbra %d7,5b
+	swap %d7
+	move.w %d1,(%a1)+
+	move.w %d2,(%a1)+
+	move.w %d3,(%a1)+
+	move.w %d4,(%a1)+
+	move.w %d5,(%a1)+
+	or.w %d2,NCMO
+	or.w %d3,NCMO+2
+	or.w %d4,NCMO+4
+	or.w %d5,NCMO+6
+	tst.w %d6
+	jbgt 4b
+	subq.w #1,NCMH
+	jbne 2b
+	moveq #0,%d0			| which planes have anything in them: bit 3 = plane 0
+	lea NCMO,%a4
+	moveq #3,%d1
+8:	tst.w (%a4)+
+	beq.s 81f
+	bset %d1,%d0
+81:	dbra %d1,8b
+	movea.l (%sp)+,%a4
+	move.w %d0,(%a4)
+	jbra 1b
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a6
+	rts

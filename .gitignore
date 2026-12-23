@@ -46,3 +46,5 @@ port/art/preview.png
 port/a_*/
 port/flk_*/
 port/st/light.s
+# not ours to publish: without it the car keeps the CPC graphics
+port/art/car.png

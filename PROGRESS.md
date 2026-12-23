@@ -35,6 +35,10 @@ real TOS ROM yet.** The program start-up was tested against a small stand-in for
 
 ![Ground, road and kerb colours over stage 1](docs/ground.png)
 
+9. **Native player's car.** Three turning angles on three slopes, shadow, roof light and the hand that puts it there.
+   The car is stored once and turned into each stage's palette, both ways round, when the stage starts, so nothing is
+   mirrored while driving. Its width is a single setting. Smoke, sparks and debris are still the CPC's.
+
 ![Stages 1, 3, 4 and 5 with the new artwork](docs/new-scenery.png)
 
 ![Wide view, before the dashboard was removed](docs/wide-view.png)
@@ -66,10 +70,10 @@ On stage 1 the largest single cost is now the sprite blits, at about a fifth of 
 - `flick.sh` records the emulator's real output frame by frame. It found two faults that memory dumps had hidden: the
   old screen was reused one frame too early, and up to 38% of frames had a stripe edge coloured late. After the fixes,
   about 23,000 frames on the title screen and all five stages show neither.
-- The program needs about 838K of free memory. It has not been tried on a 1 MB machine with a real TOS.
+- The program needs about 863K of free memory. It has not been tried on a 1 MB machine with a real TOS.
 
 ## Next
 
-- Replace the remaining placeholders (cars, gantry, tunnel lamp, background) with new STE artwork.
+- Replace the remaining placeholders (other cars, gantry, tunnel lamp, background) with new STE artwork.
 - Reduce the cost of the sprite blits.
 - Test on a real STE.

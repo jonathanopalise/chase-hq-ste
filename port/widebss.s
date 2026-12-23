@@ -118,6 +118,16 @@ NPALP:	.space 26
 NBLU:	.space 2
 NTOP:	.space 2
 NSKV:	.space 2
+NCMH:	.space 2
+NCMM:	.space 2
+NCMO:	.space 8
+NCMR:	.space 130
+.ifndef CARN				| (test build without the drawing code)
+CARN = 1
+CARBYTES = 2
+.endif
+CARP:	.space 4*CARN
+CARBUF:	.space CARBYTES
 NHZN:	.space 2
 NSKE:	.space 2
 LTTL:	.space 2
@@ -150,6 +160,6 @@ NBG:	.space 24*552+16
 NHASH:	.space 12288
 SBT:	.space 2048
 HBT:	.space 2048
-NHEAP:	.space 56000
+NHEAP:	.space 44000
 NHEND:
 .endif
