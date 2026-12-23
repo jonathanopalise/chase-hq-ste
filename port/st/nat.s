@@ -2245,8 +2245,9 @@ NGRND:	movem.l %d0-%d1,-(%sp)
 	move.b (%a3),%d1
 	moveq #0,%d0
 	move.b 0x35(%a3),%d0
-	sub.w %d0,%d1			| lines hidden, at the segment itself
 	add.w #SKYL,%d0
+	add.w #SKYL,%d1
+	sub.w %d0,%d1			| lines hidden, at the segment itself
 	jbgt 1f
 	add.w %d6,%d0			| none
 	move.w %d0,NS_B
