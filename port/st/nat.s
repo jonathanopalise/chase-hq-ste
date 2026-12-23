@@ -440,20 +440,21 @@ NHCNV:	movem.l %d0-%d2/%d4/%a2-%a3,-(%sp)
 | ---------------------------------------------------------------- one road line
 | a2/a3 -> left/right edge words, d6.b ground colour, d7.b road colour, NY = playfield line,
 | a4 = its screen address (stepped up a line at the end). d0,d4,d5,a0 used
-| kerb width d5 for a road from d0 to d4: 15/256 of its width, 1 to 17 pixels
+| kerb width d5 for a road from d0 to d4: 10/256 of its width, 1 to 11 pixels. The kerbs are inside d0..d4
 	.macro KERBW
 	move.w %d4,%d5
 	sub.w %d0,%d5
+	add.w %d5,%d5
 	move.w %d5,%d1
-	lsl.w #4,%d5
-	sub.w %d1,%d5
+	lsl.w #2,%d5
+	add.w %d1,%d5
 	add.w #128,%d5
 	lsr.w #8,%d5
 	bne.s 88f
 	moveq #1,%d5
-88:	cmp.w #17,%d5
+88:	cmp.w #11,%d5
 	bls.s 89f
-	moveq #17,%d5
+	moveq #11,%d5
 89:
 	.endm
 NLADR:	move.w NY,%d0			| screen address of line NY -> a4
@@ -587,7 +588,7 @@ NLINE:	move.w NY,%d5
 	movea.l %a2,%a1
 	move.w NY,%d3
 	lsr.w #5,%d3
-	addq.w #1,%d3
+	move.b NLW(%pc,%d3.w),%d3
 	lsl.w #2,%d3
 	lea NKM(%pc),%a0
 	move.l (%a0,%d3.w),%d3
@@ -620,6 +621,7 @@ NKERB:	movem.l %d0-%d4/%a0,-(%sp)
 	jbsr NSPAN
 	movem.l (%sp)+,%d0-%d4/%a0
 	rts
+NLW:	.byte 1,1,2,3			| width of a lane marking, by quarters of the playfield from the top
 NKM:	.dc.l 0,0x80000000,0xc0000000,0xe0000000,0xf0000000,0xf8000000,0xfc000000,0xfe000000,0xff000000
 	.dc.l 0xff800000,0xffc00000,0xffe00000,0xfff00000,0xfff80000,0xfffc0000,0xfffe0000,0xffff0000,0xffff8000
 | a4 = screen address of playfield line NY (planes 0/1 are made empty if they were not)
@@ -670,7 +672,8 @@ NLANE:	movem.l %d1-%d3,-(%sp)
 	move.w %d0,%d2
 	move.w NY,%d3
 	lsr.w #5,%d3
-	addq.w #1,%d3
+	lea NLW(%pc),%a0
+	move.b (%a0,%d3.w),%d3
 	add.w %d2,%d3
 	moveq #2,%d1
 	jbsr NSPAN
