@@ -31,7 +31,7 @@ Differences from the CPC
     objects. The roadside scenery is new; the cars, gantry, tunnel lamps
     and background are still the CPC's, as stand-ins.
   - There is no speed limiter. Game speed follows the frame rate, which
-    averages about 9 to 10 frames a second depending on the stage.
+    averages about 8.4 to 9.4 frames a second depending on the stage.
   - All levels are in memory, so there is no loading between stages.
   - Speech and crash/turbo effects play as DMA samples in the background;
     on the CPC the game froze while they played.

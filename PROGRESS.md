@@ -45,7 +45,7 @@ Average over about two minutes of play with recorded input, in frames per second
 | Native drawing | 8.8 | 7.4 | 8.4 |
 
 The new artwork is one sprite per object instead of several pieces. On a shorter test (about 50 seconds of play per
-stage) it runs at 10.1, 9.4, 9.0, 9.8 and 8.9 on stages 1 to 5, against 8.5, 8.0, 7.9, 8.4 and 8.0 for the build before.
+stage) stages 1 to 5 run at 9.4, 8.9, 8.7, 9.2 and 8.4. The flicker fixes below cost about 5% of the speed.
 
 The 256-pixel version without the limiter ran at about 10.
 
@@ -57,7 +57,9 @@ On stage 1 the largest single cost is now the sprite blits, at about a fifth of 
   picture itself is not part of the comparison).
 - The display build plays through stages 4 and 5, the ending and the restart.
 - The finished program starts, drives and quits cleanly with an emulated joystick.
-- In 900 screens of emulator output, 0.5% of the stripe colour changes landed late.
+- `flick.sh` records the emulator's real output frame by frame. It found two faults that memory dumps had hidden: the
+  old screen was reused one frame too early, and up to 38% of frames had a stripe edge coloured late. After the fixes,
+  about 23,000 frames on the title screen and all five stages show neither.
 - The program needs about 832K of free memory. It has not been tried on a 1 MB machine with a real TOS.
 
 ## Next

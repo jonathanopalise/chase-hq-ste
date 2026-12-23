@@ -1755,7 +1755,9 @@ NEND:	| read-outs over anything that was touched
 	clr.b WDRAW
 	eor.w #1,CUR
 	addq.l #1,FLIPS
-	move.l NSCR,PEND
+	move.l NSCR,%d0
+	move.l %d0,PEND
+	jbsr FLIPNOW
 	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 | fades: the original blacks out more and more pixels; here the colours are dimmed
@@ -1845,25 +1847,63 @@ NVBL:	clr.b 0xfffffa1b.w		| timer B off
 	move.l (%a0)+,(%a1)+
 	move.l (%a0)+,(%a1)+
 4:	rts
+| Colour list: words (lines since the last change, 4 colours), ended by 255. The interrupt comes one line EARLY, then
+| waits for the end of that line. Taken directly at the line's end it would often be too late: the blitter or a long
+| instruction can hold the CPU up for longer than the gap between two lines.
 | every VBL: restart the list
 NVBT:	clr.b 0xfffffa1b.w
 	move.l NBCUR,%d0
 	jbeq 9f
 	movea.l %d0,%a0
-	move.w (%a0)+,%d0
+	move.l %a0,NBPTR
+	move.w (%a0),%d0
+	cmp.w #255,%d0
+	jbeq 9f
+	subq.w #1,%d0
 	move.b %d0,0xfffffa21.w
 	move.b #8,0xfffffa1b.w
-	move.b 8+1(%a0),0xfffffa21.w	| loaded when the first count runs out
-	move.l %a0,NBPTR
+	jbsr NBNXT
+	move.b %d1,0xfffffa21.w		| loaded when the first count runs out
 9:	rts
-TIMB:	move.l %a0,-(%sp)
+| a0 = change the next interrupt is for -> d1 (and NBR) = lines from that interrupt to the one after. a0 used.
+| changes on successive lines share one interrupt
+NBNXT:	moveq #0,%d1
+	cmp.w #255,(%a0)
+	beq.s 2f
+1:	lea 10(%a0),%a0
+	add.w (%a0),%d1
+	cmp.w #1,(%a0)
+	beq.s 1b
+	cmp.w #255,%d1
+	bcs.s 3f
+2:	move.w #255,%d1
+3:	move.b %d1,NBR
+	rts
+TIMB:	movem.l %d0-%d2/%a0-%a1,-(%sp)
+	move.b B_CTL.w,%d2		| hold the blitter
+	bpl.s 1f
+	clr.b B_CTL.w
+1:	clr.b VTOP
 	movea.l NBPTR,%a0
+	addq.l #2,%a0
+	move.b NBR,%d0
+	lea 0xfffffa21.w,%a1
+2:	subq.b #1,%d0
+	moveq #60,%d1			| (limit, in case something held us up for more than a line)
+3:	cmp.b (%a1),%d0			| the counter steps at the end of each line
+	dbcc %d1,3b
 	move.l (%a0)+,0xffff8258.w
 	move.l (%a0)+,0xffff825c.w
-	addq.l #2,%a0
+	cmp.w #1,(%a0)+
+	beq.s 2b
+	subq.l #2,%a0
 	move.l %a0,NBPTR
-	move.b 8+1(%a0),0xfffffa21.w
-	movea.l (%sp)+,%a0
+	jbsr NBNXT
+	move.b %d1,0xfffffa21.w
+	tst.b %d2
+	bpl.s 4f
+	bset #7,B_CTL.w			| and let it go on
+4:	movem.l (%sp)+,%d0-%d2/%a0-%a1
 	rte
 
 | ---- before the CPC-format converter draws into a buffer that held a native picture

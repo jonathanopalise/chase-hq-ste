@@ -216,12 +216,24 @@ VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	st TURBL			| held long enough: turbo, once per press
 1:
 	addq.w #1,VBLC
+	| The video chip fetches the screen address a few lines BEFORE this interrupt, so an address written here is only
+	| used from the next frame. The new colours, and the go-ahead to reuse the old screen, wait until it is really on.
 	move.l PEND,%d0
 	beq.s 1f
-	bsr SETSCR
+	bsr VIDCNT
+	sub.l %d0,%d1
+	bcs.s 2f
+	cmp.l #32000,%d1
+	bcs.s 3f
+2:	bsr SETSCR			| still showing the old one
+	addq.b #1,PTRY
+	cmp.b #3,PTRY			| never wait for ever
+	bcs.s 1f
+3:	clr.b PTRY
 	clr.l PEND
 	jbsr NVBL
-1:	jbsr NVBT
+1:	st VTOP				| above the picture (until the first Timer B)
+	jbsr NVBT
 	tst.b YMD
 	beq.s 2f
 	clr.b YMD
@@ -272,11 +284,37 @@ VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	movem.l (%sp)+,%d0-%d2/%a0-%a1
 	rte
 5:	jmp EXIT
-SETSCR:	move.l %d0,%d1
-	lsr.w #8,%d1
-	move.b %d1,0xffff8203.w
+| where the picture is being read from -> d1
+VIDCNT:	moveq #0,%d1
+	move.b 0xffff8205.w,%d1
 	swap %d1
-	move.b %d1,0xffff8201.w
+	move.b 0xffff8207.w,%d1
+	lsl.w #8,%d1
+	move.b 0xffff8209.w,%d1
+	rts
+| supervisor mode, d0 = finished screen (PEND set already): have it fetched for the very next frame if there is time.
+| Only between the VBL and the end of the picture: outside it the fetch might come between the two bytes, showing garbage for
+| a frame, so there it is left to the VBL. d1,d2 used
+FLIPNOW: bsr VIDCNT
+	move.l SCR0,%d2
+	cmp.l %d0,%d2
+	bne.s 1f
+	move.l SCR1,%d2
+1:	sub.l %d2,%d1			| how far into the screen on display
+	bcs.s 9f
+	bne.s 2f
+	tst.b VTOP			| at its start: fine once the VBL has been and gone
+	beq.s 9f
+2:	cmp.l #32000,%d1
+	bcc.s 9f
+	bsr SETSCR
+9:	rts
+SETSCR:	move.l %d0,%d1
+	lsr.l #8,%d1
+	move.l %a0,-(%sp)
+	lea 0xffff8201.w,%a0
+	movep.w %d1,0(%a0)
+	movea.l (%sp)+,%a0
 	clr.b 0xffff820d.w
 	rts
 | keyboard / joystick
