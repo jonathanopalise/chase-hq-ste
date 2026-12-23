@@ -1,7 +1,7 @@
 CHASE H.Q. - Amstrad CPC version, recompiled for the Atari STE
 ==============================================================
 
-Needs:  Atari STE, 1 MB RAM (865K free), colour/TV display (50 Hz).
+Needs:  Atari STE, 1 MB RAM (730K free), colour/TV display (50 Hz).
 
 Running it
   CHASEHQ.PRG   copy to a hard disk or floppy and double-click it

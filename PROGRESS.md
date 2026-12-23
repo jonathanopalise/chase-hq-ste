@@ -74,7 +74,8 @@ now run at 9.2, 8.9, 8.6, 8.9 and 8.4 in the shorter test.
 - `flick.sh` records the emulator's real output frame by frame. It found two faults that memory dumps had hidden: the
   old screen was reused one frame too early, and up to 38% of frames had a stripe edge coloured late. After the fixes,
   about 23,000 frames on the title screen and all five stages show neither.
-- The program needs about 863K of free memory. It has not been tried on a 1 MB machine with a real TOS.
+- The program needs about 728K of free memory. The CPC's memory is moved into place over its own starting copy, and the
+  gaps its 64K alignment leaves hold the second screen and converted sprites. `ltest.sh` checks nine load positions. It has not been tried on a 1 MB machine with a real TOS.
 
 ## Next
 

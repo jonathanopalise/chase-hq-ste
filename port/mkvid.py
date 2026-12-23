@@ -73,7 +73,7 @@ t.append('NMIX:	.dc.w '+','.join('0x%x'%S(*[(a+b+1)//2 for a,b in zip(C[P2(v)[0]
 N=[0,14,2,3,4,5,6,7,8,9,15,12];t.append('NPAL:	.dc.w '+','.join('0x%x'%S(*C[k]) for k in N))
 O=[0,1,2,3,4,5,6,7,8,9,15,12,12,13,14,15];t.append('NPALO:	.dc.w '+','.join('0x%x'%S(*C[k]) for k in O))
 open('st/tables.s','w').write('\n'.join(t)+'\n')
-bss=[('OLDSSP',4),('SAVE',64),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('RAMB',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('SMPQ',2),('SPKT',2),('YMD',2),('YMS',6),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('NIBT',1024),('LINE0',1024),('LINE1',1024),('BSS1',0),('SCRBUF',32000*2+1024),('RAMBUF',131072),('',2048),('SSTK',0),('',1024),('USTK',4)]
+bss=[('POOL2',65536),('OLDSSP',4),('SAVE',64),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('RAMB',4),('NARN',28),('NARP',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('SMPQ',2),('SPKT',2),('YMD',2),('YMS',6),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('NIBT',1024),('LINE0',1024),('LINE1',1024),('BSS1',0),('SCRBUF',32000+256),('',2048),('SSTK',0),('',1024),('USTK',4)]
 q=['\t.bss','\t.balign 4'];off=0
 for n,l in bss:
     if n:q.append(n+':')

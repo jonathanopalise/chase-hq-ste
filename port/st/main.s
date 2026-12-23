@@ -92,25 +92,52 @@ ISSTE:
 1:	clr.l (%a0)+
 	subq.l #1,%d0
 	bpl.s 1b
-	lea SCRBUF,%a0
-	move.w #(64000+1024)/4-1,%d0
-1:	clr.l (%a0)+
-	dbra %d0,1b
-	| ---- memory layout
-	move.l #RAMBUF+0xffff,%d0
+	| ---- memory layout. The CPC's memory has to start at a multiple of 64K. Its starting contents (SNAP) come last in
+	| the program with 64K of empty space (POOL2) right behind, so it is moved up from there to the next such address, over
+	| itself. What is left in front and behind adds up to 64K: the second screen goes into the larger part, and the
+	| rest is used for converted sprites
+	move.l #SNAP+0xffff,%d0
 	clr.w %d0
 	move.l %d0,RAMB
+	lea SNAP+65536,%a1
+	movea.l %d0,%a0
+	adda.l #65536,%a0
+	move.w #16383,%d1
+1:	move.l -(%a1),-(%a0)		| from the top down: the two overlap
+	dbra %d1,1b
+	move.l %d0,%d1			| d0..d1 = the part in front
+	move.l #SNAP,%d0
+	move.l RAMB,%d2			| d2..d3 = the part behind
+	add.l #65536,%d2
+	move.l #SNAP+131072,%d3
+	move.l %d3,%d4
+	sub.l %d2,%d4
+	add.l %d0,%d4
+	cmp.l %d1,%d4
+	bcc.s 1f
+	exg %d0,%d2			| make the larger one d2..d3
+	exg %d1,%d3
+1:	lea NARN,%a0			| places for converted sprites: start, end
+	move.l #NHEAP,(%a0)+
+	move.l #NHEND,(%a0)+
+	move.l %d0,(%a0)+		| the smaller part
+	move.l %d1,(%a0)+
+	add.l #0xff,%d2
+	clr.b %d2
+	move.l %d2,SCR1
+	add.l #32000,%d2
+	move.l %d2,(%a0)+		| what the screen leaves of the larger part
+	move.l %d3,(%a0)+
+	clr.l (%a0)
 	move.l #SCRBUF+0xff,%d0
 	clr.b %d0
 	move.l %d0,SCR0
-	add.l #32000+256,%d0
-	clr.b %d0
-	move.l %d0,SCR1
-	movea.l RAMB,%a0
-	lea SNAP,%a1
-	move.w #16383,%d1
-1:	move.l (%a1)+,(%a0)+
-	dbra %d1,1b
+	movea.l %d0,%a0
+	movea.l SCR1,%a1
+	move.w #7999,%d0
+1:	clr.l (%a0)+
+	clr.l (%a1)+
+	dbra %d0,1b
 	move.l #LEVELS,LEVPTR
 .ifdef DEMO
 	move.l #KEYS,KEYP
@@ -574,8 +601,7 @@ KEYSCAN: movem.l %d0-%d1/%a0-%a1,-(%sp)
 	.balign 2
 	.include "tables.s"
 	.balign 2
-SNAP:	.incbin "../snapste.bin"
-	.byte 0
+	.byte 0				| the level data must start at an odd address: it goes to one ($59ab), copied as longs
 LEVELS:	.incbin "../levelste.bin"
 	.balign 4
 .ifdef DEMO
@@ -583,4 +609,7 @@ KEYS:	.incbin "keys.bin"
 KEYEND:	.balign 4
 .endif
 	.balign 4
+	.data				| (comes after everything else; bss.s starts with POOL2)
+	.balign 4
+SNAP:	.incbin "../snapste.bin"
 	.include "bss.s"

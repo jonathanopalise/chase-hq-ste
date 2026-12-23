@@ -161,6 +161,6 @@ NBG:	.space 24*552+16
 NHASH:	.space 12288
 SBT:	.space 2048
 HBT:	.space 2048
-NHEAP:	.space 44000
+NHEAP:	.space 12000
 NHEND:
 .endif

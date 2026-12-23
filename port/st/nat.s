@@ -137,7 +137,8 @@ NFLUSH:	movem.l %d0/%a0,-(%sp)
 	clr.l (%a0)+
 	clr.l (%a0)+
 	dbra %d0,1b
-	move.l #NHEAP,NHP
+	move.l NARN,NHP			| back to the first place
+	move.l #NARN,NARP
 	clr.b NBGOK
 	movem.l (%sp)+,%d0/%a0
 	rts
@@ -1003,14 +1004,18 @@ NCONV:	move.l %a0,-(%sp)
 	mulu #10,%d2
 	move.w %d2,%d3
 	mulu NS_H,%d3			| bytes
+2:	movea.l NARP,%a1
 	move.l NHP,%d4
 	add.l %d3,%d4
-	cmp.l #NHEND,%d4
-	jbcs 1f
-	jbsr NFLUSH			| full: start again
-	move.l NHP,%d4
-	add.l %d3,%d4
+	cmp.l 4(%a1),%d4
+	jbls 1f
+	addq.l #8,%a1			| does not fit: on to the next place
+	move.l %a1,NARP
+	move.l (%a1),NHP
+	jbne 2b
+	jbsr NFLUSH			| no more: start again
 	st NBGOK
+	jbra 2b
 1:	movea.l NHP,%a1
 	move.l %d4,NHP
 	movea.l (%sp),%a0
