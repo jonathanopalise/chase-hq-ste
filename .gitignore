@@ -13,7 +13,7 @@ port/st/z80.s
 port/st/video.s
 port/st/tables.s
 port/st/bss.s
-port/st/hudtab.s
+port/st/hudart.s
 port/st/widebss.s
 port/cpc
 port/snd
@@ -48,4 +48,6 @@ port/flk_*/
 port/st/light.s
 # not ours to publish: without it the car keeps the CPC graphics
 port/art/car.png
+# the same for the read-outs: without it they use the CPC font
+port/art/hud.png
 port/p_*/

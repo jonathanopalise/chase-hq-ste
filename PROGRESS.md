@@ -74,13 +74,26 @@ now run at 9.2, 8.9, 8.6, 8.9 and 8.4 in the shorter test.
 - `flick.sh` records the emulator's real output frame by frame. It found two faults that memory dumps had hidden: the
   old screen was reused one frame too early, and up to 38% of frames had a stripe edge coloured late. After the fixes,
   about 23,000 frames on the title screen and all five stages show neither.
-- The program needs about 728K of free memory. The CPC's memory is moved into place over its own starting copy, and the
+- The program needs about 690K of free memory. The CPC's memory is moved into place over its own starting copy, and the
   gaps its 64K alignment leaves hold the second screen and converted sprites. `ltest.sh` checks nine load positions. It has not been tried on a 1 MB machine with a real TOS.
 
 ## Damage meter
 
 Redrawn natively from a supplied design: 16 x 85 pixels, 8 pixels from the left, 20 cells for the 20 hits the target takes. The
 cells share one reserved colour: green up to 6 hits, orange from 7, red from 14. That leaves the scenery one colour fewer per stage.
+
+## Read-outs
+
+Redrawn natively to a supplied layout and glyph sheet. Until now the game's own dashboard was still drawn into hidden CPC
+memory, and its digits were lifted out of that picture. Now `st/hud.s` reads the numbers themselves and only touches the
+characters that change; the hidden dashboard, the faces on the radio and the static between them are gone. The glyphs' yellow, red
+and orange cost no palette entries: they use the road's colours 12 to 14, which are free above the horizon. At the bottom,
+"STAGE" is red because Timer B changes the damage meter's colour below the meter.
+
+The CPC game has no high score. This one keeps the best score until the program ends.
+
+On the short test stages 1 to 5 went from 9.2, 8.9, 8.6, 8.9 and 8.4 to 10.3, 9.7, 9.0, 9.9 and 9.0 frames a second, and the
+program needs 690K instead of 725K.
 
 ## Next
 

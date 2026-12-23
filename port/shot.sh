@@ -29,9 +29,13 @@ for b in blk[1:]:
     ram=open('r%s.bin'%v,'rb').read();sy={l.split()[2]:int(l.split()[0],16) for l in open('t.sym') if len(l.split())==3}
     lp=[pal]*200
     if 'NBCUR' in sy:
-        L4=lambda a:int.from_bytes(ram[a:a+4],'big');q=L4(sy['NBCUR']);W2=lambda a:ram[a]<<8|ram[a+1]
+        L4=lambda a:int.from_bytes(ram[a:a+4],'big');q=L4(sy['NBCUR']);q=q and (sy['NBND0'] if base==L4(sy['SCR0']) else sy['NBND1']);W2=lambda a:ram[a]<<8|ram[a+1]
         if q:
             y=0;cur=list(pal);z=W2(sy['NPALP']+10);cur[5]=tuple((((z>>k&7)<<1)|(z>>k+3&1))*17 for k in(8,4,0))
+            
+            if 'NHPAL' in sy:
+                g=lambda w:tuple((((w>>k&7)<<1)|(w>>k+3&1))*17 for k in(8,4,0));cur[11]=g(W2(sy['NPALP']+22))
+                for k in range(4):cur[12+k]=g(W2(sy['NHPAL']+2*k))
             for yy in range(200):lp[yy]=list(cur)
             while W2(q)!=255:
                 y+=W2(q)&255
@@ -40,6 +44,7 @@ for b in blk[1:]:
                 else:
                     for k in range(4):cur[12+k]=g(W2(q+2+2*k))
                     if W2(q+8)&0x8000 and 'NBLU' in sy:cur[5]=g(W2(sy['NBLU']))
+                    if W2(q+6)&0x8000 and 'NRED' in sy:cur[11]=g(W2(sy['NHPAL']+8))
                 for yy in range(y,200):lp[yy]=list(cur)
                 q+=10
     im=Image.new('RGB',(320,200));px=im.load()

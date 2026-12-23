@@ -20,3 +20,9 @@ rows=['f'+'d'+'f'*28+'d1','f'+'d'*30+'1','1'*32,'0000'+'1'*24+'0000'] # bottom r
 new=bytes(B(int(r[i],16),int(r[i+1],16)) for r in rows for i in range(0,32,2));assert len(new)==64
 A=0x791b;assert not any(d[o(A):o(A)+64]) and d[o(0x6bd6):o(0x6bd6)+5]==bytes([16,0,5,0x9f,0x6b])
 d[o(A):o(A)+64]=new;d[o(0x6bd8):o(0x6bd8)+3]=bytes([4,A&255,A>>8]);open('levelste.bin','wb').write(d);print('roof patched')
+# the faces on the radio are not used any more
+for f,L in(('snapste.bin',(0xd600,0xde00)),('levelste.bin',(1*8192+0x6e0e-0x59ab,3*8192+0x6d4a-0x59ab))):
+    d=bytearray(open(f,'rb').read())
+    for a in L:d[a:a+320]=bytes(320)
+    open(f,'wb').write(d)
+print('faces removed')

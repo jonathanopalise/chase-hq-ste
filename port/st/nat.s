@@ -56,14 +56,6 @@ NSTAGE:	movem.l %d0-%d5/%a0-%a3,-(%sp)
 	move.l (%a0,%d0.w),LGRC
 	jbsr LRESET
 	move.w %d0,-(%sp)
-	lea AHUD,%a0
-	movea.l (%a0,%d0.w),%a2
-	lea NTB,%a0
-	jbsr NMKT
-	lea NTB,%a0
-	lea HBT+1024,%a1
-	jbsr NMKH
-	move.w (%sp),%d0
 	lea APEN,%a0
 	movea.l (%a0,%d0.w),%a2
 	lea NTB,%a0
@@ -304,18 +296,14 @@ NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	move.w #128,NYMIN
 	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
-| changed text groups: converted once, then written with sky behind them. a4 = buffer record
+| changed text groups: written with sky behind them. a4 = buffer record
 NHNEW:	lea TPM,%a3
-	moveq #4,%d3			| where the other screen's flags are
 	tst.w CUR
 	beq.s 1f
 	addq.l #4,%a3
-	moveq #-4,%d3
-1:	clr.b NFRSH
-	tst.b (%a4)
+1:	tst.b (%a4)
 	bne.s 2f
-	st NFRSH			| fresh buffer: everything
-	moveq #SKL-1,%d6
+	moveq #SKL-1,%d6		| fresh buffer: everything
 	movea.l %a3,%a0
 3:	move.l #ALLG,(%a0)
 	addq.l #8,%a0
@@ -325,36 +313,25 @@ NHNEW:	lea TPM,%a3
 	bne.s 1f
 	move.l #0xffff0000,%d0		| blue behind the text
 1:	move.l %d0,NSKYM
-	lea HM,%a0
 	lea NHM,%a1
-	lea NHG,%a5
 	lea NHC,%a4
 	movea.l NSCR,%a6
 	move.w #SKL-1,NCNT
 4:	move.l (%a3),%d7
 	jbeq 9f
-	move.l (%a3,%d3.w),%d4
 	clr.l (%a3)
-	tst.b NFRSH
-	beq.s 1f
-	moveq #-1,%d4
-1:	moveq #0,%d6			| group * 4
+	moveq #0,%d6			| group * 4
 5:	tst.l %d7
 	bmi.s 7f
 	cmp.l #0x01000000,%d7
 	bcc.s 6f
 	lsl.l #8,%d7
-	lsl.l #8,%d4
 	add.w #32,%d6
 	bra.s 5b
 6:	add.l %d7,%d7
-	add.l %d4,%d4
 	addq.w #4,%d6
 	bra.s 5b
-7:	tst.l %d4
-	bpl.s 8f
-	jbsr NHCNV
-8:	move.w %d6,%d2
+7:	move.w %d6,%d2
 	add.w %d2,%d2
 	movem.l (%a4,%d2.w),%d0-%d1
 	lsr.w #2,%d2
@@ -367,76 +344,16 @@ NHNEW:	lea TPM,%a3
 	lsl.w #2,%d2
 	movem.l %d0-%d1,(%a6,%d2.w)
 	addq.w #4,%d6
-	add.l %d4,%d4
 	add.l %d7,%d7
 	bne.s 5b
 9:	addq.l #8,%a3
-	lea 80(%a0),%a0
 	lea 40(%a1),%a1
 	lea 160(%a4),%a4
-	addq.l #4,%a5
 	lea 160(%a6),%a6
 	subq.w #1,NCNT
 	jbpl 4b
 	lea ST,%a6
 	movea.l NBUF,%a4
-	rts
-NMSK:	.byte 0,3,12,15
-| d2.w = two CPC bytes -> d1 = four plane bytes, by the table whose upper half a2 points at. d2 used
-NW8:	move.w %d2,%d1
-	lsr.w #6,%d2
-	and.w #0x3fc,%d2
-	and.w #0xff,%d1
-	add.w %d1,%d1
-	add.w %d1,%d1
-	move.l %d2,-(%sp)
-	move.w %d1,%d2
-	sub.w #1024,%d2
-	move.l (%a2,%d2.w),%d1
-	move.l (%sp)+,%d2
-	or.l (%a2,%d2.w),%d1
-	rts
-| convert one group (d6 = 4 x group) of the current text line
-NHCNV:	movem.l %d0-%d2/%d4/%a2-%a3,-(%sp)
-	move.l (%a0,%d6.w),%d0		| mask: 1 bits are see-through
-	moveq #0,%d1
-	moveq #3,%d2
-	move.l %d0,NPAT
-	lea NPAT,%a2
-	lea NMSK(%pc),%a3
-1:	lsl.w #4,%d1
-	move.b (%a2)+,%d0
-	lsr.b #6,%d0			| bits 7,6 = the two pixels
-	and.w #3,%d0
-	or.b (%a3,%d0.w),%d1
-	dbra %d2,1b
-	move.w %d6,%d2
-	lsr.w #1,%d2
-	move.w %d1,(%a1,%d2.w)
-	move.w %d6,%d0			| does the group hold any text?
-	lsr.w #2,%d0
-	neg.w %d0
-	add.w #31,%d0
-	move.l (%a5),%d4
-	bset %d0,%d4
-	cmp.w #-1,%d1
-	bne.s 1f
-	bclr %d0,%d4
-1:	move.l %d4,(%a5)
-	lea HC-HM(%a0),%a3		| colour
-	lea HBT+1024,%a2
-	move.l (%a3,%d6.w),NPAT
-	move.w NPAT,%d2
-	jbsr NW8
-	move.l %d1,%d0
-	move.w NPAT+2,%d2
-	jbsr NW8
-	move.w %d6,%d2
-	add.w %d2,%d2
-	lea (%a4,%d2.w),%a3
-	movep.l %d0,0(%a3)
-	movep.l %d1,1(%a3)
-	movem.l (%sp)+,%d0-%d2/%d4/%a2-%a3
 	rts
 | ---------------------------------------------------------------- one road line
 | a2/a3 -> left/right edge words, d6.b ground colour, d7.b road colour, NY = playfield line,
@@ -1613,7 +1530,7 @@ NTUN:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 | damage meter (hook 14f9): 16 x 85 pixels, 20 cells, one for each hit it takes, filling from the bottom. The cells are
 | all in colour 11, which NDIM's part of the list builder sets to green, orange or red
 DMX = 8					| left edge: a multiple of 8, but not of 16
-DMY = 76				| top line
+DMY = 70				| top line
 NDMG:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	moveq #DMX,%d0
 	moveq #DMX+16,%d1
@@ -1692,53 +1609,6 @@ NDMGE:	move.w %d0,%d1
 	dbra %d2,1b
 	adda.l %a2,%a1
 	rts
-| ---- one row of caption text. d4 = screen line, d1 = first CPC column, d6 = bytes; NCM/NCC = mask and colour
-NCAPR:	movem.l %d0-%d7/%a0-%a4,-(%sp)
-	cmp.w #200,%d4
-	jbcc 9f
-	movea.l NSCR,%a1
-	move.w %d4,%d0
-	mulu #160,%d0
-	adda.l %d0,%a1
-	lea NCM,%a2
-	lea NCC,%a3
-	moveq #39,%d7			| 40 x 8 pixels
-	moveq #0,%d5
-1:	move.w (%a2)+,%d0		| 1 = see-through
-	move.w (%a3)+,%d1
-	cmp.w #-1,%d0
-	jbeq 3f
-	movem.l %d1/%a2-%a3,-(%sp)
-	lea NMSK(%pc),%a3
-	move.w %d0,%d2
-	rol.w #2,%d0
-	and.w #3,%d0
-	move.b (%a3,%d0.w),%d3
-	lsl.b #4,%d3
-	lsr.b #6,%d2
-	and.w #3,%d2
-	or.b (%a3,%d2.w),%d3
-	move.w %d3,-(%sp)
-	move.w %d1,%d2
-	lea HBT+1024,%a2
-	jbsr NW8
-	move.l %d1,%d3
-	move.w (%sp)+,%d2
-	movem.l (%sp)+,%d1/%a2-%a3
-	and.b %d2,(%a1)
-	and.b %d2,2(%a1)
-	and.b %d2,4(%a1)
-	and.b %d2,6(%a1)
-	movep.l 0(%a1),%d2
-	or.l %d3,%d2
-	movep.l %d2,0(%a1)
-3:	addq.l #1,%a1
-	not.b %d5
-	jbne 4f
-	addq.l #6,%a1
-4:	dbra %d7,1b
-9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
-	rts
 | ---------------------------------------------------------------- end of a frame
 NEND:	| read-outs over anything that was touched
 	movem.l %d0-%d7/%a0-%a5,-(%sp)
@@ -1784,7 +1654,9 @@ NEND:	| read-outs over anything that was touched
 	lea 160(%a4),%a4
 	dbra %d6,1b
 	| Timer B's list. An entry is: lines since the last one, then either $8000+colour (sky band, colour 5) or the
-	| four ground colours; there the last one has bit 15 set when colour 5 has to go back from sky to blue
+	| four ground colours; there the last one has bit 15 set when colour 5 has to go back from sky to blue, and the one
+| before it when colour 11 changes from the damage meter's to the red of the bottom line
+HREDY = 160
 	movea.l 0x34(%sp),%a5
 	jbsr LTICK
 	lea NBND0,%a0
@@ -1797,6 +1669,7 @@ NEND:	| read-outs over anything that was touched
 	add.w #SKYL,%d0			| first line of the ground
 	movea.l NBUF,%a4
 	move.w #0xfff,NSKE
+	clr.b NRED+1
 	cmp.b #5,1(%a4)
 	jbne 1f
 	st NSKV
@@ -1882,7 +1755,9 @@ NEND:	| read-outs over anything that was touched
 	cmp.l %d2,%d7
 	jbne 3f
 	cmp.w %d3,%d4
-	jbeq 5f
+	jbne 3f
+	cmp.w #HREDY,%d0
+	jbne 5f
 3:	move.l %d2,%d7
 	move.w %d3,%d4
 	move.w %d0,%d1
@@ -1891,7 +1766,13 @@ NEND:	| read-outs over anything that was touched
 	move.w %d1,(%a0)+
 	move.l %d2,(%a0)+
 	move.w %d3,(%a0)+
-	move.w NSKE,(%a0)+
+	cmp.w #HREDY,%d0
+	bcs.s 31f
+	tst.b NRED+1
+	bne.s 31f
+	st NRED+1
+	or.w #0x8000,-2(%a0)
+31:	move.w NSKE,(%a0)+
 	move.w #0xfff,NSKE
 5:	addq.w #1,%d0
 	jbra 2b
@@ -1974,6 +1855,13 @@ NFADE:	move.w #8,%d7
 41:	move.w (%a0),%d0
 	jbsr NDIMC
 	move.w %d0,NPALP+22
+	lea NHUDC(%pc),%a0		| read-outs: yellow, red, orange; and red again for the bottom line
+	lea NHPAL,%a1
+	moveq #4,%d1
+42:	move.w (%a0)+,%d0
+	jbsr NDIMC
+	move.w %d0,(%a1)+
+	dbra %d1,42b
 	tst.b NSKV
 	jbeq 4f
 	move.w LSTE,%d0			| and at the top of the sky
@@ -1995,6 +1883,7 @@ NFADE:	move.w #8,%d7
 	dbra %d1,6b
 	jbra 5b
 9:	rts
+NHUDC:	.dc.w 0xff0,0xf00,0xfc3,0xfff,0xf00
 NDIMC:	cmp.w #8,%d7			| d0 = STE colour times d7/8
 	jbeq 9f
 	movem.l %d1-%d5,-(%sp)
@@ -2022,6 +1911,19 @@ NDIMC:	cmp.w #8,%d7			| d0 = STE colour times d7/8
 	move.w %d4,%d0
 	movem.l (%sp)+,%d1-%d5
 9:	rts
+| ---- colours for the CPC-format pictures (title menu, briefing): pens 12, 13, 14 move to 11, 10, 1, so that the
+| read-outs can have 12 to 14 as usual
+OTAB:	movem.l %d0-%d7/%a0-%a4,-(%sp)
+	lea OPEN(%pc),%a2
+	lea NTB,%a0
+	jbsr NMKT
+	lea NTB,%a0
+	lea SBT+1024,%a1
+	jbsr NMKH
+	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+OPEN:	.byte 0,0,2,3,4,5,6,7,8,9,15,11,11,10,1,15
+	.balign 2
 | ---------------------------------------------------------------- interrupts
 | from the VBL, when a new picture goes on display (a0,a1,d0 free)
 NVBL:	clr.b 0xfffffa1b.w		| timer B off
@@ -2039,11 +1941,16 @@ NVBL:	clr.b 0xfffffa1b.w		| timer B off
 	moveq #5,%d0
 3:	move.l (%a0)+,(%a1)+
 	dbra %d0,3b
-	tst.l NBCUR
-	jbne 4f
+	tst.l NBCUR			| 12 to 15: the read-outs' until the ground begins
+	jbeq 4f
+	move.w NPALP+22,NTPM
+	lea NHPAL,%a0
+	move.w 8(%a0),NRDN
+	move.l (%a0),NTPH
+	move.l 4(%a0),NTPH+4
+4:	move.l (%a0)+,(%a1)+
 	move.l (%a0)+,(%a1)+
-	move.l (%a0)+,(%a1)+
-4:	rts
+	rts
 | Colour list: words (lines since the last change, 4 colours), ended by 255. The interrupt comes one line EARLY, then
 | waits for the end of that line. Taken directly at the line's end it would often be too late: the blitter or a long
 | instruction can hold the CPU up for longer than the gap between two lines.
@@ -2052,6 +1959,9 @@ NVBT:	clr.b 0xfffffa1b.w
 	move.l NBCUR,%d0
 	jbeq 9f
 	move.w NTOP,0xffff824a.w	| the top of the sky: the ground has put colour 5 back to blue
+	move.w NTPM,0xffff8256.w	| and has taken the damage meter's and the read-outs' colours
+	move.l NTPH,0xffff8258.w
+	move.l NTPH+4,0xffff825c.w
 	movea.l %d0,%a0
 	move.l %a0,NBPTR
 	move.w (%a0),%d0
@@ -2082,8 +1992,11 @@ TIMB:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	move.l (%a0)+,0xffff8258.w
 	move.l (%a0)+,0xffff825c.w
 	tst.w -2(%a0)
-	bpl.s 6f
+	bpl.s 51f
 	move.w NBLU,0xffff824a.w
+51:	tst.w -4(%a0)			| below the damage meter: colour 11 is red
+	bpl.s 6f
+	move.w NRDN,0xffff8256.w
 	bra.s 6f
 5:	move.w %d1,0xffff824a.w
 	addq.l #8,%a0

@@ -27,46 +27,39 @@ SCNT:	.space 2
 WS:	.space 2048
 	.balign 4
 HVARS:
-TBASE:	.space 4
 CROWP:	.space 4
 SKYF:	.space 2
-TSCOL:	.space 2
 TEXTN:	.space 2
 TDONE:	.space 2
-TTOP:	.space 2
-TBOT:	.space 2
-TSTR:	.space 2
-TCNT:	.space 2
-TMIR:	.space 2
-HTICK:	.space 2
-PDIRTY:	.space 2
-MDIRTY:	.space 2
-PSHOWN:	.space 2
 CKIND:	.space 2
 CCOL:	.space 2
 CLINE:	.space 2
 CSTKN:	.space 2
 CNEXT:	.space 2
 CSTK:	.space 72
-CLINE0:	.space 4
 CPREV:	.space 72
 CCUR:	.space 72
 CCLR:	.space 72
 	.balign 4
-DGN:	.space 2
-POPT:	.space 2
+HSCO:	.space 4
+HHIGH:	.space 4
+HSTR:	.space 36
+HSHN:	.space 36
+HMSG:	.space 40
+HLINE:	.space 40
+HLSHN:	.space 40
+HMSGL:	.space 2
+HMSGT:	.space 2
+HMSGD:	.space 2
+HTURB:	.space 2
 HVEND:
-DGC:	.space 960
 TSD:	.space 288
 TPM:	.space 576+16
-HSRC:	.space 1600
-TS:	.space 28800+240
 .ifdef NAT
 	.balign 4
 NVARS:
 NVEC:	.space 4
 NSKYM:	.space 4
-NFRSH:	.space 4
 NLAD:	.space 4
 NPALC:	.space 4
 NLSTC:	.space 4
@@ -115,6 +108,11 @@ a_L:	.space 2
 a_R:	.space 2
 a_S:	.space 2
 NPALP:	.space 26
+NHPAL:	.space 8
+NRED:	.space 2
+NRDN:	.space 2
+NTPM:	.space 2
+NTPH:	.space 8
 NBLU:	.space 2
 NTOP:	.space 2
 NSKV:	.space 2
@@ -147,8 +145,6 @@ NBUF0:	.space 8+2+NRMAX*4+2
 NBUF1:	.space 8+2+NRMAX*4+2
 	.balign 4
 NVEND:
-NCM:	.space 84
-NCC:	.space 84
 NKEY:	.space 512
 NBND0:	.space 1540
 NBND1:	.space 1540
@@ -160,7 +156,6 @@ NHG:	.space 288
 NBG:	.space 24*552+16
 NHASH:	.space 12288
 SBT:	.space 2048
-HBT:	.space 2048
 NHEAP:	.space 12000
 NHEND:
 .endif

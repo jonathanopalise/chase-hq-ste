@@ -1,25 +1,10 @@
 o=[]
 def p(*l):o.extend(l)
-p('| CPC mode 0 screen -> ST low res, 2 bytes at a time through two small tables',
-'MKTAB:	lea NIBT,%a0','	moveq #0,%d0',
-'1:	moveq #0,%d1',
-'	| pixel 0: planes 0-3 = bits 7,3,5,1  pixel 1: bits 6,2,4,0')
-for plane,(b0,b1) in enumerate(((7,6),(3,2),(5,4),(1,0))):
-    sh=24-8*plane
-    p('	btst #%d,%%d0'%b0,'	beq.s 2f','	or.l #0x%x,%%d1'%(0xc<<sh),'2:','	btst #%d,%%d0'%b1,'	beq.s 2f','	or.l #0x%x,%%d1'%(3<<sh),'2:')
-p('	move.l %d1,(%a0)+','	addq.w #1,%d0','	cmp.w #256,%d0','	bne.w 1b',
-'	lea NIBT,%a0','	lea SBT,%a1','	move.w #255,%d2',
-'3:	move.l (%a0)+,%d3','	move.l %d3,(%a1)+','	lsl.l #4,%d3','	move.l %d3,1020(%a1)','	dbra %d2,3b','	rts')
+p('| CPC mode 0 screen -> ST low res, 2 bytes at a time through a small table, see OTAB')
 p('PRESENT:','.ifdef NAT','	tst.b NDRV','	beq.s 1f','	move.l #NEND,NVEC','	trap #3','	rts','1:	jbsr NOLD','.endif','	movem.l %d0-%d7/%a0-%a6,-(%sp)','	| the previous frame must be on display before its predecessor is overwritten','.ifdef DEMO','	tst.l PEND','	beq.s 1f','	addq.l #1,STALLS','	move.w VBLC,%d0','.endif','1:	tst.l PEND','	bne.s 1b',
-'	jbsr HUDUP','	tst.b SKYF','	bne.s 1f','	move.w #0xc0c0,%d0','	cmp.w TSCOL,%d0','	beq.s 1f','	jbsr TSETC','1:	clr.b SKYF','	clr.w CSTKN',
+'	jbsr HUDUP','	clr.b SKYF','	clr.w CSTKN',
 '	lea SBT+1024,%a2','	lea TPM,%a3','	lea LINE0,%a4','	move.l SCR0,%d0','	tst.w CUR','	beq.s 2f','	addq.l #4,%a3','	lea LINE1,%a4','	move.l SCR1,%d0',
-'2:	move.l %d0,BACK','	movea.l %d0,%a1','	movem.l %a4-%a6,-(%sp)','	lea TS,%a0','	lea TSD,%a4','	moveq #SKL-1,%d6',
-'TLN:	move.l (%a3),%d7','	move.l (%a4)+,%d5','	move.l %d5,(%a3)','	addq.l #8,%a3','	or.l %d5,%d7','	jbeq TLE','	movea.l %a0,%a5','	movea.l %a1,%a6','TLS:	cmp.l #0x01000000,%d7','	bcc.s TLT','	lsl.l #8,%d7','	lea 32(%a5),%a5','	lea 64(%a6),%a6','	jbra TLS',
-'TLT:	btst #31,%d7','	jbne TGR','TGS:	addq.l #4,%a5','	addq.l #8,%a6','	add.l %d7,%d7','	bpl.s TGS','TGR:','	move.l (%a5),%d2','	and.l HM-TS(%a5),%d2','	or.l HC-TS(%a5),%d2',
-'	moveq #0,%d0','	move.w %d2,%d0','	move.w %d0,%d1','	lsr.w #6,%d0','	and.w #0x3fc,%d0','	and.w #0xff,%d1','	add.w %d1,%d1','	add.w %d1,%d1','	sub.w #1024,%d1','	move.l (%a2,%d1.w),%d1','	or.l (%a2,%d0.w),%d1','	movep.l %d1,1(%a6)','	clr.w %d2','	swap %d2','	move.w %d2,%d1','	lsr.w #6,%d2','	and.w #0x3fc,%d2','	and.w #0xff,%d1','	add.w %d1,%d1','	add.w %d1,%d1','	sub.w #1024,%d1','	move.l (%a2,%d1.w),%d1','	or.l (%a2,%d2.w),%d1','	movep.l %d1,0(%a6)',
-'	add.l %d7,%d7','	jbeq TLE','	addq.l #4,%a5','	addq.l #8,%a6','	btst #31,%d7','	jbne TGR','	jbra TLS','TLE:	lea 80(%a0),%a0','	lea 160(%a1),%a1','	dbra %d6,TLN',
-'	| wipe the lines that had something in them','	lea TSD,%a4','	lea TS,%a0','	move.w TSCOL,%d1','	swap %d1','	move.w TSCOL,%d1','	moveq #SKL-1,%d6',
-'1:	tst.l (%a4)+','	beq.s 3f','	clr.l -4(%a4)','	movea.l %a0,%a5','	moveq #4,%d0','2:	move.l %d1,(%a5)+','	move.l %d1,(%a5)+','	move.l %d1,(%a5)+','	move.l %d1,(%a5)+','	dbra %d0,2b','3:	lea 80(%a0),%a0','	dbra %d6,1b','	movem.l (%sp)+,%a4-%a6')
+'2:	move.l %d0,BACK','	movea.l %d0,%a1','	jbsr HUDBR')
 # ---- playfield, 320 pixels: 2 strip groups + 16 centre groups + 2 strip groups per line
 p('	| playfield','	lea WS,%a3','	movea.l RAMB,%a0','	moveq #0,%d0','	move.b 0x1645-0x8000(%a5),%d0','	lsl.w #8,%d0','	adda.l %d0,%a0','	lea 8*64(%a0),%a0','	tst.b WDRAW','	bne.s 2f',
 '	movea.l %a3,%a0','	move.w #511,%d0','1:	clr.l (%a0)+','	dbra %d0,1b',
@@ -71,9 +56,9 @@ P2=lambda v:((v>>7&1)|(v>>3&1)<<1|(v>>5&1)<<2|(v>>1&1)<<3,(v>>6&1)|(v>>2&1)<<1|(
 S=lambda r,g,b:ste(r)<<8|ste(g)<<4|ste(b)
 t.append('NMIX:	.dc.w '+','.join('0x%x'%S(*[(a+b+1)//2 for a,b in zip(C[P2(v)[0]],C[P2(v)[1]])]) for v in range(256)))
 N=[0,14,2,3,4,5,6,7,8,9,15,12];t.append('NPAL:	.dc.w '+','.join('0x%x'%S(*C[k]) for k in N))
-O=[0,1,2,3,4,5,6,7,8,9,15,12,12,13,14,15];t.append('NPALO:	.dc.w '+','.join('0x%x'%S(*C[k]) for k in O))
+O=[0,14,2,3,4,5,6,7,8,9,13,12];t.append('NPALO:	.dc.w '+','.join(['0x%x'%S(*C[k]) for k in O]+['0xff0','0xf00','0xfc3','0x%x'%S(*C[15])]))
 open('st/tables.s','w').write('\n'.join(t)+'\n')
-bss=[('POOL2',65536),('OLDSSP',4),('SAVE',64),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('RAMB',4),('NARN',28),('NARP',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('SMPQ',2),('SPKT',2),('YMD',2),('YMS',6),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('NIBT',1024),('LINE0',1024),('LINE1',1024),('BSS1',0),('SCRBUF',32000+256),('',2048),('SSTK',0),('',1024),('USTK',4)]
+bss=[('POOL2',65536),('OLDSSP',4),('SAVE',64),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('RAMB',4),('NARN',28),('NARP',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('SMPQ',2),('SPKT',2),('YMD',2),('YMS',6),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('LINE0',1024),('LINE1',1024),('BSS1',0),('SCRBUF',32000+256),('',2048),('SSTK',0),('',1024),('USTK',4)]
 q=['\t.bss','\t.balign 4'];off=0
 for n,l in bss:
     if n:q.append(n+':')

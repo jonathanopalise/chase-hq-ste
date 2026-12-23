@@ -365,11 +365,6 @@ WFADE:	movem.l %d0-%d3/%a0-%a1,-(%sp)
 	move.l %a5,%d0
 	move.w (%a6),%d0
 	movea.l %d0,%a0
-.ifdef HUD
-.ifndef NAT
-	jbsr TFADE
-.endif
-.endif
 	lea WS,%a1
 	moveq #7,%d2
 1:	move.b (%a0)+,(%a6)

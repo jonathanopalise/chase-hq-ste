@@ -528,9 +528,6 @@ ov(0x4d4f,'''	move.b {BC},(%a6)
 	jbra 4f
 .endif
 	move.w {DE},%d0
-.ifdef HUD
-	jbsr TSKY
-.endif
 	swap %d0
 	move.w {DE},%d0
 	movea.l 24(%a6),%a4
@@ -685,7 +682,7 @@ ov(0x2344,'''	movea.l {HL},%a0
 # ---------------------------------------------------------------- hooks for the wide playfield (plain equivalents otherwise)
 ALLU={'A','B','C','D','E','H','L','IX','IY',"B'","C'","D'","E'","H'","L'","A'"}
 W=lambda s:'\n.ifdef WIDE\n'+s+'\n.endif\n'
-BANK0=[0x2860,0x276c,0x268e,0x2508,0x4608,0x13b2,0x28b6,0x2962,0x2a13,0x2af1,0x23d6,0x23e1,0x23c1,0x2533,0x4617,0x469f,0x46eb]
+BANK0=[0x1f23,0x2860,0x276c,0x268e,0x2508,0x4608,0x13b2,0x28b6,0x2962,0x2a13,0x2af1,0x23d6,0x23e1,0x23c1,0x2533,0x4617,0x469f,0x46eb]
 ov(0x2533,W('''	tst.b SMODE
 	beq.s 8f
 	jbsr WPOST
@@ -733,11 +730,10 @@ ov(0x4e1c,'''	move.w {HL},%d4
 ov(0x4617,'	move.w {DE},(%a6)'+W('	moveq #0,%d0\n	move.b (%a6),%d0\n	jbsr WWALL\n	move.w {DE},(%a6)')+'	move.b {BC},1(%a6)\n	move.w (%a6),{BC}',next=(0x4618,),use={'B','C','D','E','H','L','IY'},de={'A'})
 ov(0x469f,'	jbsr WFILLR',next=(0x46d4,),use={'B','C','D','E','H','L'},de={'A','Z','S','P'})
 ov(0x46eb,'	jbsr WFILLR',next=(0x4720,),use={'B','C','D','E','H','L'},de={'A','Z','S','P'})
-HUDW=lambda s:'\n.ifdef HUD\n'+s+'\n.endif\n'
-ov(0x276c,'\n.ifdef NAT\n	NCALL NOBJ\n	jbra L28b4\n.endif\n'+HUDW('	jbsr TSPR')+'	move.b {DE},1(%a6)\n	move.b '+R(0x276d)+',(%a6)\n	move.w (%a6),{DE}',next=(0x276e,0x28b4),use=ALLU,de=set())
-ov(0x268e,HUDW('	jbsr TTILE')+'	move.b %d0,(%a6)\n	move.b {BC},1(%a6)\n	move.w (%a6),{BC}',next=(0x268f,),use={'A','B','C'},de={'B'})
-ov(0x2508,'\n.ifdef NAT\n	NCALL NBAR\n.else'+HUDW('	jbsr TBAR')+'\n.endif\n'+'	move.b 0x35(%a3),%d0',next=(0x250b,),use=ALLU,de={'A'})
-ov(0x4608,'\n.ifdef NAT\n	NCALL NTUN\n.else'+HUDW('	jbsr TTUN')+'\n.endif\n'+'	move.b %d0,(%a6)\n	move.b {DE},1(%a6)\n	move.w (%a6),{DE}',next=(0x4609,),use=ALLU,de={'D'})
+ov(0x276c,'\n.ifdef NAT\n	NCALL NOBJ\n	jbra L28b4\n.endif\n	move.b {DE},1(%a6)\n	move.b '+R(0x276d)+',(%a6)\n	move.w (%a6),{DE}',next=(0x276e,0x28b4),use=ALLU,de=set())
+ov(0x268e,'	jbsr TTILE\n	move.b %d0,(%a6)\n	move.b {BC},1(%a6)\n	move.w (%a6),{BC}',next=(0x268f,),use={'A','B','C'},de={'B'})
+ov(0x2508,'\n.ifdef NAT\n	NCALL NBAR\n.endif\n'+'	move.b 0x35(%a3),%d0',next=(0x250b,),use=ALLU,de={'A'})
+ov(0x4608,'\n.ifdef NAT\n	NCALL NTUN\n.endif\n'+'	move.b %d0,(%a6)\n	move.b {DE},1(%a6)\n	move.w (%a6),{DE}',next=(0x4609,),use=ALLU,de={'D'})
 ov(0x13b2,'''
 .ifdef HUD
 .ifndef WNOC
@@ -746,8 +742,53 @@ ov(0x13b2,'''
 .endif
 .endif
 	move.b '''+R(0x1645)+''',%d0''',next=(0x13b5,0x1404),use=ALLU,de={'A'})
-for a,f,t,rr,n in((0x1f00,'PDIRTY','	move.b #0x28,(%a6)\n	move.b {BC},1(%a6)\n	move.w (%a6),{BC}','B',2),(0x1ebc,'PDIRTY','	move.b #0x28,{BC}','C_',2),(0x1ee5,'PDIRTY','	moveq #0x28,%d0','A',2),(0x1f26,'MDIRTY','	move.b %d0,{DE}','E',1),(0x1faa,'MDIRTY','	move.w #0x99c1,{HL}','HL',3)):
-    ov(a,HUDW('	st '+f)+t,next=(a+n,),use=ALLU,de={'A'} if rr=='A' else set())
+# ---------------------------------------------------------------- the dashboard: hud.s draws the read-outs from the game's own numbers
+# faces on the radio: gone. The static called for 640 random numbers, whose sequence has to stay the CPC's
+ov(0x1f00,'	| face',de=ALLDEF)
+ov(0x1ee2,'	| face wiped',de=ALLDEF)
+ov(0x1eb9,'''	lea 0x37aa-0x8000(%a5),%a0
+	move.b (%a0),%d0
+	move.b 1(%a0),%d1
+	move.b 2(%a0),%d2
+	move.w #639,%d4
+1:	sub.b #0x8d,%d0
+	addq.b #3,%d1
+	move.b %d0,%d3
+	add.b %d1,%d3
+	ror.b #1,%d3
+	ror.b #1,%d2
+	add.b %d3,%d2
+	dbra %d4,1b
+	move.b %d0,(%a0)
+	move.b %d1,1(%a0)
+	move.b %d2,2(%a0)
+	move.l %a5,%d2
+	move.l %a5,%d3''',de=ALLDEF)
+ov(0x1fa6,'	clr.b '+R(0x17b6)+'\n	clr.w HMSGL\n	st HMSGD',de=ALLDEF)
+ov(0x1f23,'	jbsr HRAD',use={'A','D','E','H','L'},de=ALLDEF)
+# turbos left: the last one blinks while it is being used up
+ov(0x216b,'''	move.b '''+R(0x1692)+''',%d0
+	cmp.b #1,%d0
+	bne.s 1f
+	tst.b '''+R(0x1782)+'''
+	beq.s 1f
+	btst #0,'''+R(0x1769)+'''
+	bne.s 1f
+	moveq #0,%d0
+1:	move.b %d0,HTURB
+.ifndef NATS
+	NCALL NBOT
+.endif''',next=(0x21a1,),de=ALLDEF)
+# digits, gear and points: only the timer of the points is still needed
+ov(0x21a1,'''	move.b '''+R(0x164d)+''','''+R(0x1758)+'''
+	tst.b '''+R(0x1761)+'''
+	beq.s 1f
+	clr.b '''+R(0x1761)+'''
+	move.b #0x0c,'''+R(0x1762)+'''
+1:	tst.b '''+R(0x1762)+'''
+	beq.s 2f
+	subq.b #1,'''+R(0x1762)+'''
+2:	and.w #0xfffe,6(%a6)		| F' carry: clear after the CPC had drawn its digits, and 3862 uses it''',de=ALLDEF)
 NATW=lambda s:'\n.ifdef NAT\n.ifndef NATS\n'+s+'\n.endif\n.endif\n'
 ov(0x2860,NATW('''	movem.l %d0-%d1,-(%sp)
 	move.w {HL},NS_SRC
@@ -777,4 +818,4 @@ item(0x26e0,0,'	moveq #0,%d0',1,0x28b4)
 item(0x2723,1,'	moveq #0,%d0',1,0x28b4)
 ov(0x3660,NATW('	NCALL NROAD\n	tst.b NFND\n	jbne L36a3')+'	move.b 10(%a2),(%a6)\n	move.b {HL},1(%a6)\n	move.w (%a6),{HL}',next=(0x3663,0x36a3),use=ALLU,de={'H'})
 ov(0x0723,'\n	st LTTL			| the title screen: the light stands still\n	move.b '+R(0x1647)+',%d0',next=(0x0726,),use=ALLU,de={'A'})
-SKIP=[0x4a45,0x4a46,0x4a7b,0x4a9d,0x4abf,0x4004,0x4011,0x401b,0x4020,0x5213,0x5222,0x4d21,0x4d22]+[9782, 9783, 9900, 9901, 9796, 9763, 9764, 10093, 10285, 10299, 10300, 10302, 10229, 10296, 10297, 10310, 10311, 10418, 10419, 10590, 10591, 10767, 10768, 10989, 10990, 9484, 9532, 12778, 12794, 14180, 14217, 14223, 14226]
+SKIP=[*range(0x1696,0x16a7),*range(0x16a9,0x16b5),0x1789,0x178a]+[0x4a45,0x4a46,0x4a7b,0x4a9d,0x4abf,0x4004,0x4011,0x401b,0x4020,0x5213,0x5222,0x4d21,0x4d22]+[9782, 9783, 9900, 9901, 9796, 9763, 9764, 10093, 10285, 10299, 10300, 10302, 10229, 10296, 10297, 10310, 10311, 10418, 10419, 10590, 10591, 10767, 10768, 10989, 10990, 9484, 9532, 12778, 12794, 14180, 14217, 14223, 14226]

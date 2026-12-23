@@ -1,7 +1,7 @@
 CHASE H.Q. - Amstrad CPC version, recompiled for the Atari STE
 ==============================================================
 
-Needs:  Atari STE, 1 MB RAM (730K free), colour/TV display (50 Hz).
+Needs:  Atari STE, 1 MB RAM (690K free), colour/TV display (50 Hz).
 
 Running it
   CHASEHQ.PRG   copy to a hard disk or floppy and double-click it
@@ -21,8 +21,9 @@ Keyboard (not needed for driving)
 
 Differences from the CPC
   - The picture fills the whole 320 x 200 screen; the CPC shows 256 x 192.
-    The dashboard is gone: the sky reaches the top, and the score, time,
-    speed, gear, distance, radio messages and captions are drawn over it.
+    The dashboard is gone: the sky reaches the top, and the high score,
+    score, time, distance, speed, radio messages and captions are drawn
+    over it. The faces on the radio are gone, and the gear is not shown.
     Tall buildings, trees and the helicopter are no longer cut off.
   - The biggest tower block on stage 3 has a new roof. The original has no
     picture for it, because the dashboard always covered it.
@@ -36,7 +37,7 @@ Differences from the CPC
   - The sky is a gradient, and the colours of sky, ground and road change
     during the first minute of each stage.
   - There is no speed limiter. Game speed follows the frame rate, which
-    averages about 8 to 9 frames a second depending on the stage.
+    averages about 9 to 10 frames a second depending on the stage.
   - All levels are in memory, so there is no loading between stages.
   - Speech and crash/turbo effects play as DMA samples in the background;
     on the CPC the game froze while they played.

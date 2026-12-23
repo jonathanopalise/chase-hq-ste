@@ -32,6 +32,7 @@ all turn from green to orange to red together (`DAMAGE` in `port/mkart.py`), and
 
 The player's car has its own settings in `port/art/car.py`: its width on screen (one number), and which cells of the
 sheet `port/art/car.png` hold which view. That sheet is not in this repository; without it the CPC's car is used.
+The same goes for the read-outs' glyph sheet, `port/art/hud.png`: without it they use the CPC's font.
 
 ## Sky, ground and road colours
 
@@ -50,12 +51,12 @@ ground, road and kerbs for normal, alternative and tunnel stretches. `port/readl
 | `mkart.py`, `art/` | Turns the artwork sheet into STE sprites at ten sizes and picks a palette for each stage |
 | `mkcar.py` | Turns the car sheet into STE sprites at the chosen width |
 | `mklight.py` | Turns `art/light.py` into tables |
-| `hudtab.py` | Layout and colours of the on-screen read-outs |
+| `mkhud.py` | Turns the glyph sheet `art/hud.png` into column data for the read-outs |
 | `joy.py` | On-screen prompts for the joystick, and the missing roof on stage 3 |
 | `st/main.s` | Start-up, interrupts, joystick, sound, exit |
 | `st/nat.s` | Native drawing: two-plane road, Timer B colours, blitter sprites, background, dirty rectangles |
 | `st/wide.s` | Finds the objects that are only visible in the extra 32 pixels each side |
-| `st/hud.s` | The sky above the road, and the text drawn over it |
+| `st/hud.s` | Score, time, speed and other read-outs, radio messages and captions, drawn from the game's own numbers |
 
 ## Testing
 

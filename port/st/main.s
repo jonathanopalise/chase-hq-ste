@@ -148,7 +148,7 @@ ISSTE:
 1:	clr.l (%a0)+
 	subq.l #1,%d0
 	bpl.s 1b
-	jbsr MKTAB
+	jbsr OTAB
 	jbsr HINIT
 	jbsr NINIT
 .ifdef BARE
