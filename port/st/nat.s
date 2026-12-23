@@ -300,14 +300,48 @@ NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 | changed text groups: written with sky behind them. a4 = buffer record
-NHNEW:	movem.l %d5/%d7/%a1,-(%sp)
+NHNEW:	movem.l %d0-%d2/%d4-%d6/%a0-%a5,-(%sp)
 	tst.b (%a4)
 	seq %d5				| fresh buffer: everything
-	cmp.b #5,1(%a4)
-	seq %d7				| blue behind the text
 	movea.l NSCR,%a1
-	jbsr HQDO
-	movem.l (%sp)+,%d5/%d7/%a1
+	cmp.b #5,1(%a4)
+	jbeq 1f
+	jbsr HQDO			| black behind the text
+	jbra 9f
+1:	jbsr HQLST			| blue: the layer has it in the gaps already. One blit a group, all four planes
+	sne %d5
+	moveq #-1,%d0
+	move.l %d0,B_EM1.w
+	move.w %d0,B_EM3.w
+	move.w #2,B_SXI.w
+	move.w #2,B_DXI.w
+	clr.b B_SKW.w
+	move.w #0x0203,B_HOP.w
+	lea NHC,%a0
+	tst.b %d5
+	jbeq 3f
+	move.w #2,B_SYI.w
+	move.w #2,B_DYI.w
+	move.l %a0,B_SRC.w
+	move.l %a1,B_DST.w
+	move.w #80,B_XC.w
+	move.w #SKL,B_YC.w
+	BGO
+	jbra 9f
+3:	move.w #160-6,B_SYI.w
+	move.w #160-6,B_DYI.w
+	moveq #4,%d2
+	jbra 5f
+4:	move.w (%a5)+,%d0
+	lea (%a0,%d0.w),%a2
+	lea (%a1,%d0.w),%a3
+	move.l %a2,B_SRC.w
+	move.l %a3,B_DST.w
+	move.w %d2,B_XC.w
+	move.w (%a5)+,B_YC.w
+	BGO
+5:	dbra %d4,4b
+9:	movem.l (%sp)+,%d0-%d2/%d4-%d6/%a0-%a5
 	rts
 | ---------------------------------------------------------------- one road line
 | a2/a3 -> left/right edge words, d6.b ground colour, d7.b road colour, NY = playfield line,
@@ -1686,13 +1720,18 @@ NEND:	| read-outs over anything that was touched
 3:	move.w (%a6),%d0
 	swap %d0
 	move.w (%a6)+,%d0
+	move.l (%a4)+,%d2		| the picture where the mask is set, the layer elsewhere
 	move.l (%a5),%d1
+	eor.l %d2,%d1
 	and.l %d0,%d1
-	or.l (%a4)+,%d1
+	eor.l %d2,%d1
 	move.l %d1,(%a5)+
-	and.l (%a5),%d0
-	or.l (%a4)+,%d0
-	move.l %d0,(%a5)+
+	move.l (%a4)+,%d2
+	move.l (%a5),%d1
+	eor.l %d2,%d1
+	and.l %d0,%d1
+	eor.l %d2,%d1
+	move.l %d1,(%a5)+
 	tst.l %d7
 	bne.s 2b
 	movea.l (%sp)+,%a4

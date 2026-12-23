@@ -1,6 +1,7 @@
 | ---------------------------------------------------------------------------
 | read-outs. The top SKL lines have a layer of their own over the sky: NHM = see-through pixels, NHC = colours (four
-| planes, laid out as on the screen), NHG = which 16-pixel groups hold anything. It is only written where a character
+| planes, laid out as on the screen), NHG = which 16-pixel groups hold anything. See-through pixels have the sky's colour 5 in
+| NHC, so that a changed group can go to the screen in one blit. It is only written where a character
 | changes, and each change is put on a list for either screen (HQ0, HQ1: place in the layer, lines; HQN = how many). The glyphs come from mkhud.py.
 | Colours 12, 13, 14 belong to the road, but not above the horizon: there they are yellow, red and orange
 | ---------------------------------------------------------------------------
@@ -24,6 +25,10 @@ HINIT:	lea HVARS,%a0
 	lea NHM,%a0
 	move.w #2880/4-1,%d0
 1:	move.l #-1,(%a0)+
+	dbra %d0,1b
+	lea NHC,%a0
+	move.w #11520/4-1,%d0
+1:	move.l #0xffff0000,(%a0)+
 	dbra %d0,1b
 	lea HLAB,%a0			| what never changes
 	jbra 3f
@@ -110,20 +115,20 @@ HCEL:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	subq.w #1,%d2
 2:	move.b (%a0)+,(%a2)
 	move.b (%a0)+,%d6
-	moveq #0,%d7
+	move.b (%a2),%d7
 	btst #0,%d3
 	beq.s 3f
-	move.b %d6,%d7
+	or.b %d6,%d7
 3:	move.b %d7,(%a1)
 	moveq #0,%d7
 	btst #1,%d3
 	beq.s 3f
 	move.b %d6,%d7
 3:	move.b %d7,2(%a1)
-	moveq #0,%d7
+	move.b (%a2),%d7
 	btst #2,%d3
 	beq.s 3f
-	move.b %d6,%d7
+	or.b %d6,%d7
 3:	move.b %d7,4(%a1)
 	moveq #0,%d7
 	btst #3,%d3
@@ -174,20 +179,9 @@ HPUSH:	movem.l %d0-%d3/%a0-%a1,-(%sp)
 	dbra %d3,1b
 	movem.l (%sp)+,%d0-%d3/%a0-%a1
 	rts
-| to one screen (a1) what has changed: d7.b <> 0: blue (colour 5) behind it, 0: black. d5.b <> 0: everything
+| to one screen (a1) what has changed, on black (tunnel, briefing); on blue NHNEW does it. d5.b <> 0: everything
 HQDO:	movem.l %d0-%d4/%d6/%a0/%a2-%a5,-(%sp)
-	lea HQ0,%a5
-	lea HQN0,%a4
-	tst.w CUR
-	beq.s 1f
-	lea HQ1-HQ0(%a5),%a5
-	addq.l #2,%a4
-1:	move.w (%a4),%d4
-	clr.w (%a4)
-	tst.b HALL0-HQN0(%a4)
-	sne %d6
-	clr.b HALL0-HQN0(%a4)
-	or.b %d6,%d5
+	jbsr HQLST
 	jbeq 5f
 	moveq #0,%d0			| everything: 20 columns
 2:	move.w #SKL,%d2
@@ -202,6 +196,19 @@ HQDO:	movem.l %d0-%d4/%d6/%a0/%a2-%a5,-(%sp)
 5:	dbra %d4,4b
 9:	movem.l (%sp)+,%d0-%d4/%d6/%a0/%a2-%a5
 	rts
+| this screen's list: -> a5, d4 = entries; d5.b and the flags: everything? d6 changed. The list is empty afterwards
+HQLST:	lea HQ0,%a5
+	lea HQN0,%a4
+	tst.w CUR
+	beq.s 1f
+	lea HQ1-HQ0(%a5),%a5
+	addq.l #2,%a4
+1:	move.w (%a4),%d4
+	clr.w (%a4)
+	move.b HALL0-HQN0(%a4),%d6
+	clr.b HALL0-HQN0(%a4)
+	or.b %d6,%d5
+	rts
 HQ1E:	lea NHC,%a2
 	adda.w %d0,%a2
 	lea (%a1,%d0.w),%a3
@@ -210,26 +217,19 @@ HQ1E:	lea NHC,%a2
 	lea NHM,%a0
 	adda.w %d1,%a0
 	subq.w #1,%d2
-	tst.b %d7
-	jbeq 2f
-1:	moveq #0,%d3
-	move.w (%a0),%d3
+1:	move.w (%a0),%d3
 	swap %d3
+	move.w (%a0),%d3
+	not.l %d3
 	move.l (%a2),%d1
-	or.l %d3,%d1
+	and.l %d3,%d1
 	move.l %d1,(%a3)
-	or.l 4(%a2),%d3
+	and.l 4(%a2),%d3
 	move.l %d3,4(%a3)
 	lea 40(%a0),%a0
 	lea 160(%a2),%a2
 	lea 160(%a3),%a3
 	dbra %d2,1b
-	rts
-2:	move.l (%a2),(%a3)
-	move.l 4(%a2),4(%a3)
-	lea 160(%a2),%a2
-	lea 160(%a3),%a3
-	dbra %d2,2b
 	rts
 | one character for another at column d0, line d1: nothing to do but the pixels. d2.b = character, d3 = white or red
 HFST:	movem.l %d0-%d2/%d4/%a0-%a2,-(%sp)
@@ -256,7 +256,10 @@ HFST:	movem.l %d0-%d2/%d4/%a0-%a2,-(%sp)
 	jbne 3f
 L = 0
 	.rept 8
-	move.b (%a0)+,40*L(%a2)
+	move.b (%a0)+,%d4
+	move.b %d4,40*L(%a2)
+	move.b %d4,160*L(%a1)
+	move.b %d4,160*L+4(%a1)
 	move.b (%a0)+,160*L+2(%a1)
 L = L+1
 	.endr
@@ -265,19 +268,21 @@ L = L+1
 3:
 L = 0
 	.rept 8
-	move.b (%a0)+,40*L(%a2)
+	move.b (%a0)+,%d1
+	move.b %d1,40*L(%a2)
 	move.b (%a0)+,%d4
+	move.b %d4,160*L+6(%a1)
+	or.b %d1,%d4
 	move.b %d4,160*L(%a1)
 	move.b %d4,160*L+4(%a1)
-	move.b %d4,160*L+6(%a1)
 L = L+1
 	.endr
 	movem.l (%sp)+,%d0-%d2/%d4/%a0-%a2
 	rts
-| the same for a digit two columns wide (d0 even): d2.w = digit 0..9, d5 = lines, a4 = shapes by rows, d3 = yellow or orange
+| the same for a digit two columns wide (d0 even): d2.w = digit 0..9, d5 = lines, a4 = its rows ready to write
 HFWT:	movem.l %d0-%d2/%d5/%a0-%a2,-(%sp)
 	mulu %d5,%d2
-	lsl.w #2,%d2
+	mulu #10,%d2
 	lea (%a4,%d2.w),%a0
 	move.w %d5,%d2
 	jbsr HPUSH
@@ -291,24 +296,12 @@ HFWT:	movem.l %d0-%d2/%d5/%a0-%a2,-(%sp)
 	lsl.w #2,%d0
 	adda.w %d0,%a1
 	subq.w #1,%d5
-	cmp.w #HYEL,%d3
-	jbne 2f
 1:	move.w (%a0)+,(%a2)
-	move.w (%a0)+,%d2
-	move.w %d2,4(%a1)
-	move.w %d2,6(%a1)
+	move.l (%a0)+,(%a1)
+	move.l (%a0)+,4(%a1)
 	lea 40(%a2),%a2
 	lea 160(%a1),%a1
 	dbra %d5,1b
-	bra.s 9f
-2:	move.w (%a0)+,(%a2)
-	move.w (%a0)+,%d2
-	move.w %d2,2(%a1)
-	move.w %d2,4(%a1)
-	move.w %d2,6(%a1)
-	lea 40(%a2),%a2
-	lea 160(%a1),%a1
-	dbra %d5,2b
 9:	movem.l (%sp)+,%d0-%d2/%d5/%a0-%a2
 	rts
 | characters a0.. (d4 of them) where they differ from the ones shown (a1..), from column d0 on
@@ -582,11 +575,10 @@ HRAD:	movem.l %d0-%d1/%a0-%a1,-(%sp)
 	rts
 .ifndef NATS
 | the layer on a black screen (briefing): a1 = screen, moved past it
-HUDBR:	movem.l %d5/%d7,-(%sp)
+HUDBR:	move.w %d5,-(%sp)
 	moveq #0,%d5
-	moveq #0,%d7
 	jbsr HQDO
-	movem.l (%sp)+,%d5/%d7
+	move.w (%sp)+,%d5
 	lea SKL*160(%a1),%a1
 	rts
 | one column of a glyph straight onto the screen, d2 lines: a0 = its bytes, a1 = screen. White

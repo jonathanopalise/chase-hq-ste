@@ -116,6 +116,8 @@ backdrop 2%, waiting for the display 2%, game logic 2%, controls and sound under
 
 The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.
 On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.
+Changed digits now go to the screen by blitter: the HUD's copy in memory has sky colour in its gaps, so a 16-pixel group is one
+0203 blit for all four planes. That gives another 0.05 to 0.1 frames a second. In tunnels (black background) the CPU still does it.
 
 ## Next
 
