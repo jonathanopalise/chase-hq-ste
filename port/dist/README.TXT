@@ -31,6 +31,8 @@ Differences from the CPC
     objects. The roadside scenery and your car are new; other
     cars, gantry, tunnel lamps
     and background are still the CPC's, as stand-ins.
+  - The damage meter is new: one cell per hit, and the whole strip turns
+    from green to orange to red.
   - The sky is a gradient, and the colours of sky, ground and road change
     during the first minute of each stage.
   - There is no speed limiter. Game speed follows the frame rate, which

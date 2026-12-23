@@ -1610,45 +1610,87 @@ NTUN:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	jbpl 2b
 9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
 	rts
-| damage bar beside the car being rammed (hook 14f9)
+| damage meter (hook 14f9): 16 x 85 pixels, 20 cells, one for each hit it takes, filling from the bottom. The cells are
+| all in colour 11, which NDIM's part of the list builder sets to green, orange or red
+DMX = 8					| left edge: a multiple of 8, but not of 16
+DMY = 76				| top line
 NDMG:	movem.l %d0-%d7/%a0-%a4,-(%sp)
-	move.w #SKYL+88,%d2
-	moveq #0,%d5
-	move.b 0x1768-0x8000(%a5),%d5	| hits
-	move.w %d5,%d6
-	move.w %d5,%d7
-	lea 0x1553-0x8000(%a5),%a0
-1:	subq.w #5,%d7
-	jbmi 2f
-	addq.l #2,%a0
-	jbra 1b
-2:	move.b (%a0),%d7
-	moveq #40,%d0
-	moveq #48,%d1
-	movem.l %d0-%d3,-(%sp)
-	sub.w #61,%d2
-	moveq #62,%d3
+	moveq #DMX,%d0
+	moveq #DMX+16,%d1
+	moveq #DMY,%d2
+	moveq #85,%d3
 	jbsr NRPX
-	movem.l (%sp)+,%d0-%d3
-	moveq #61,%d4
-	move.w %d4,NCNT
-	mulu #3,%d6
-	moveq #0,%d5
-3:	move.b #0xc0,%d3
-	cmp.w %d6,%d5
-	jbge 4f
-	move.w %d5,%d4
-	divu #3,%d4
-	swap %d4
-	tst.w %d4
-	jbeq 4f
-	move.b %d7,%d3
-4:	jbsr NHF
-	subq.w #1,%d2
-	addq.w #1,%d5
-	cmp.w #62,%d5
-	jbne 3b
+	moveq #20,%d6
+	moveq #0,%d0
+	move.b 0x1768-0x8000(%a5),%d0	| hits
+	sub.w %d0,%d6			| cells still empty
+	movea.l NSCR,%a1
+	lea DMY*160+DMX/16*8(%a1),%a1
+	lea 160,%a2
+	| a row is two times four bytes, one for each plane: colour 2 = white, 11 = cell
+	move.l #0x00003ffc,%d0		| top edge, with see-through corners
+	jbsr NDMGE
+	move.l #0x3ffc7ffe,%d0
+	jbsr NDMGE
+	move.l #0x00400000,%d0		| the two sides
+	move.l #0x00020000,%d1
+	move.l #0x175f0017,%d2		| first row of a cell, with a highlight
+	move.l #0xf8fa00f8,%d3
+	move.l #0x1f5f001f,%d4		| the other two
+	move.l #0xf8fa00f8,%d5
+	movep.l %d0,1(%a1)
+	movep.l %d1,8(%a1)
+	adda.l %a2,%a1
+	moveq #19,%d7
+1:	subq.w #1,%d6
+	jbmi 2f
+	movep.l %d0,1(%a1)
+	movep.l %d1,8(%a1)
+	adda.l %a2,%a1
+	movep.l %d0,1(%a1)
+	movep.l %d1,8(%a1)
+	adda.l %a2,%a1
+	movep.l %d0,1(%a1)
+	movep.l %d1,8(%a1)
+	jbra 3f
+2:	movep.l %d2,1(%a1)
+	movep.l %d3,8(%a1)
+	adda.l %a2,%a1
+	movep.l %d4,1(%a1)
+	movep.l %d5,8(%a1)
+	adda.l %a2,%a1
+	movep.l %d4,1(%a1)
+	movep.l %d5,8(%a1)
+3:	adda.l %a2,%a1
+	movep.l %d0,1(%a1)
+	movep.l %d1,8(%a1)
+	adda.l %a2,%a1
+	dbra %d7,1b
+	move.l #0x3ffc7ffe,%d0
+	jbsr NDMGE
+	move.l #0x00003ffc,%d0
+	jbsr NDMGE
 	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+| a row of black and white with see-through ends: d0 = white, shape
+NDMGE:	move.w %d0,%d1
+	not.w %d1
+	swap %d0
+	moveq #3,%d2
+	movea.l %a1,%a0
+1:	move.w %d1,%d3			| the 16 pixels lie across two groups
+	lsr.w #8,%d3
+	and.b %d3,1(%a0)
+	and.b %d1,8(%a0)
+	cmp.w #2,%d2
+	jbne 2f
+	move.w %d0,%d3
+	lsr.w #8,%d3
+	or.b %d3,1(%a0)
+	or.b %d0,8(%a0)
+2:	addq.l #2,%a0
+	dbra %d2,1b
+	adda.l %a2,%a1
 	rts
 | ---- one row of caption text. d4 = screen line, d1 = first CPC column, d6 = bytes; NCM/NCC = mask and colour
 NCAPR:	movem.l %d0-%d7/%a0-%a4,-(%sp)
@@ -1921,6 +1963,17 @@ NFADE:	move.w #8,%d7
 	move.w %d0,(%a1)+
 	dbra %d1,4b
 	move.w NPALP+10,(%a1)		| colour 5 on the ground
+	| damage meter: green, orange from 7 hits, red from 14
+	lea ADMG,%a0
+	cmp.b #7,0x1768-0x8000(%a5)
+	jbcs 41f
+	addq.l #2,%a0
+	cmp.b #14,0x1768-0x8000(%a5)
+	jbcs 41f
+	addq.l #2,%a0
+41:	move.w (%a0),%d0
+	jbsr NDIMC
+	move.w %d0,NPALP+22
 	tst.b NSKV
 	jbeq 4f
 	move.w LSTE,%d0			| and at the top of the sky

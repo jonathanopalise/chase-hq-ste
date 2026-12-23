@@ -77,6 +77,11 @@ now run at 9.2, 8.9, 8.6, 8.9 and 8.4 in the shorter test.
 - The program needs about 728K of free memory. The CPC's memory is moved into place over its own starting copy, and the
   gaps its 64K alignment leaves hold the second screen and converted sprites. `ltest.sh` checks nine load positions. It has not been tried on a 1 MB machine with a real TOS.
 
+## Damage meter
+
+Redrawn natively from a supplied design: 16 x 85 pixels, 8 pixels from the left, 20 cells for the 20 hits the target takes. The
+cells share one reserved colour: green up to 6 hits, orange from 7, red from 14. That leaves the scenery one colour fewer per stage.
+
 ## Next
 
 - Replace the remaining placeholders (other cars, gantry, tunnel lamp, background) with new STE artwork.

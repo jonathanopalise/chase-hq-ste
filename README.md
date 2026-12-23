@@ -26,7 +26,8 @@ against `port/inputs.sha256`. Controls are in [port/dist/README.TXT](port/dist/R
 ## Adding artwork
 
 Replace `port/art/sheet.png`, set each drawing's box and height in `port/art/items.py`, and run `port/build.sh`.
-Colours 0 to 11 are chosen again for each stage from the drawings used on it; 12 to 15 belong to the road.
+Colours 0 to 10 are chosen again for each stage from the drawings used on it. Colour 11 belongs to the damage meter, whose cells
+all turn from green to orange to red together (`DAMAGE` in `port/mkart.py`), and 12 to 15 belong to the road.
 `port/art/preview.png` shows the result. This step also needs `numpy`, `opencv-python` and Pillow.
 
 The player's car has its own settings in `port/art/car.py`: its width on screen (one number), and which cells of the
