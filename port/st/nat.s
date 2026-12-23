@@ -1782,7 +1782,8 @@ NEND:	| read-outs over anything that was touched
 	move.w 4(%a5,%d5.w),%d2
 	jbra 24f
 22:	move.b -1(%a1),%d3		| something else: as on the CPC
-21:	add.w %d1,%d1
+21:	moveq #0,%d5
+	add.w %d1,%d1
 	move.w (%a2,%d1.w),%d2
 	swap %d2
 	add.w %d3,%d3
@@ -1792,10 +1793,15 @@ NEND:	| read-outs over anything that was touched
 	addq.l #2,%a1
 	add.w %d1,%d1
 	move.w (%a2,%d1.w),%d3		| kerb: white, or red
+	lsr.w #1,%d5			| from 8 to 4 bytes a set (d5 = 8 x set, perhaps + 2)
+	and.w #0xc,%d5
 	cmp.w #0x400,%d3
-	bne.s 25f
-	move.w LSTE+58,%d3
-25:
+	jbeq 25f
+	cmp.w #0xfff,%d3
+	jbne 26f
+	addq.w #2,%d5
+25:	move.w 24(%a5,%d5.w),%d3
+26:
 	cmp.l %d2,%d7
 	jbne 3f
 	cmp.w %d3,%d4
@@ -2136,7 +2142,7 @@ NROAD:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 
 | ---------------------------------------------------------------- light: sky, ground and road colours change with time
 | LCUR = colours now, plain $RGB: 17 of the sky (top, then its bands from the top down), then dark ground, light ground,
-| road beside dark, road beside light: normal, alternative, tunnel; then the kerb. LSTE = the same in the STE's bit order.
+| road beside dark, road beside light: normal, alternative, tunnel; then red and white kerb for each. LSTE = the same in the STE's bit order.
 LSPD = 10				| VBLs between two steps towards the next colours
 | start of a stage: straight to its first colours
 LRESET:	movem.l %d0-%d2/%a0-%a2,-(%sp)
@@ -2165,7 +2171,7 @@ LRESET:	movem.l %d0-%d2/%a0-%a2,-(%sp)
 	rts
 LCONV:	lea LCUR,%a0
 	lea LSTE,%a1
-	moveq #29,%d2
+	moveq #34,%d2
 1:	move.w (%a0)+,%d0
 	move.w %d0,%d1
 	lsr.w #1,%d0

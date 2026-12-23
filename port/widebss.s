@@ -127,8 +127,8 @@ LVBL:	.space 2
 LGTC:	.space 4
 LGGC:	.space 4
 LGRC:	.space 4
-LCUR:	.space 60
-LSTE:	.space 60
+LCUR:	.space 70
+LSTE:	.space 70
 	.balign 4
 NRMAX = 250
 | buffer record: valid, sky colour, sky lines.w, first ground line.w, -, rectangles: count.w, then column, words, line, lines

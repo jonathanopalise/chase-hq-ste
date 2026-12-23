@@ -32,7 +32,7 @@ Colours 0 to 11 are chosen again for each stage from the drawings used on it; 12
 ## Sky, ground and road colours
 
 `port/art/light.py` holds them for each stage as (seconds, colours) entries: the sky with its 16-band gradient, and
-ground and road for normal, alternative and tunnel stretches. `port/readlight.py chart.png` turns a colour chart like
+ground, road and kerbs for normal, alternative and tunnel stretches. `port/readlight.py chart.png` turns a colour chart like
 `port/art/light/default.png` into entries for it.
 
 ## How it fits together
