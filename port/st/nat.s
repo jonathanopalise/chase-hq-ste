@@ -300,63 +300,14 @@ NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 | changed text groups: written with sky behind them. a4 = buffer record
-NHNEW:	lea TPM,%a3
-	tst.w CUR
-	beq.s 1f
-	addq.l #4,%a3
-1:	tst.b (%a4)
-	bne.s 2f
-	moveq #SKL-1,%d6		| fresh buffer: everything
-	movea.l %a3,%a0
-3:	move.l #ALLG,(%a0)
-	addq.l #8,%a0
-	dbra %d6,3b
-2:	moveq #0,%d0
+NHNEW:	movem.l %d5/%d7/%a1,-(%sp)
+	tst.b (%a4)
+	seq %d5				| fresh buffer: everything
 	cmp.b #5,1(%a4)
-	bne.s 1f
-	move.l #0xffff0000,%d0		| blue behind the text
-1:	move.l %d0,NSKYM
-	lea NHM,%a1
-	lea NHC,%a4
-	movea.l NSCR,%a6
-	move.w #SKL-1,NCNT
-4:	move.l (%a3),%d7
-	jbeq 9f
-	clr.l (%a3)
-	moveq #0,%d6			| group * 4
-5:	tst.l %d7
-	bmi.s 7f
-	cmp.l #0x01000000,%d7
-	bcc.s 6f
-	lsl.l #8,%d7
-	add.w #32,%d6
-	bra.s 5b
-6:	add.l %d7,%d7
-	addq.w #4,%d6
-	bra.s 5b
-7:	move.w %d6,%d2
-	add.w %d2,%d2
-	movem.l (%a4,%d2.w),%d0-%d1
-	lsr.w #2,%d2
-	move.w (%a1,%d2.w),%d5
-	swap %d5
-	clr.w %d5
-	and.l NSKYM,%d5
-	or.l %d5,%d0
-	or.l %d5,%d1
-	lsl.w #2,%d2
-	movem.l %d0-%d1,(%a6,%d2.w)
-	addq.w #4,%d6
-	add.l %d7,%d7
-	bne.s 5b
-9:	addq.l #8,%a3
-	lea 40(%a1),%a1
-	lea 160(%a4),%a4
-	lea 160(%a6),%a6
-	subq.w #1,NCNT
-	jbpl 4b
-	lea ST,%a6
-	movea.l NBUF,%a4
+	seq %d7				| blue behind the text
+	movea.l NSCR,%a1
+	jbsr HQDO
+	movem.l (%sp)+,%d5/%d7/%a1
 	rts
 | ---------------------------------------------------------------- one road line
 | a2/a3 -> left/right edge words, d6.b ground colour, d7.b road colour, NY = playfield line,
@@ -1709,42 +1660,44 @@ NEND:	| read-outs over anything that was touched
 	lea NHG,%a2
 	lea NHM,%a3
 	lea NHC,%a4
+	moveq #0,%d4			| line * 160
 	moveq #SKL-1,%d6
-1:	move.l (%a1),%d7
-	clr.l (%a1)+
-	and.l (%a2)+,%d7
-	jbeq 4f
-	moveq #0,%d5
-2:	tst.l %d7
-	bmi.s 21f
-	cmp.l #0x01000000,%d7
-	bcc.s 22f
-	lsl.l #8,%d7
-	add.w #16,%d5
-	bra.s 2b
-22:	add.l %d7,%d7
-	addq.w #2,%d5
-	bra.s 2b
-21:	add.l %d7,%d7
-	move.w (%a3,%d5.w),%d0
-	move.w %d0,%d1
-	swap %d0
-	move.w %d1,%d0
-	move.w %d5,%d1
-	lsl.w #2,%d1
-	movem.l (%a4,%d1.w),%d2-%d3
-	lea (%a0,%d1.w),%a5
-	and.l %d0,(%a5)
-	or.l %d2,(%a5)+
-	and.l %d0,(%a5)
-	or.l %d3,(%a5)
-3:	addq.w #2,%d5
-	tst.l %d7
-	jbne 2b
-4:	lea 160(%a0),%a0
-	lea 40(%a3),%a3
-	lea 160(%a4),%a4
+1:	move.l (%a1)+,%d7
+	beq.s 4f
+	clr.l -4(%a1)
+	and.l (%a2),%d7
+	jbne 5f
+4:	addq.l #4,%a2
+	add.w #160,%d4
 	dbra %d6,1b
+	jbra 8f
+5:	lea (%a0,%d4.w),%a5
+	move.w %d4,%d5
+	lsr.w #2,%d5
+	lea (%a3,%d5.w),%a6
+	move.l %a4,-(%sp)
+	adda.w %d4,%a4
+2:	add.l %d7,%d7
+	bcs.s 3f
+	addq.l #8,%a5
+	addq.l #8,%a4
+	addq.l #2,%a6
+	bra.s 2b
+3:	move.w (%a6),%d0
+	swap %d0
+	move.w (%a6)+,%d0
+	move.l (%a5),%d1
+	and.l %d0,%d1
+	or.l (%a4)+,%d1
+	move.l %d1,(%a5)+
+	and.l (%a5),%d0
+	or.l (%a4)+,%d0
+	move.l %d0,(%a5)+
+	tst.l %d7
+	bne.s 2b
+	movea.l (%sp)+,%a4
+	jbra 4b
+8:	lea ST,%a6
 	| Timer B's list. An entry is: lines since the last one, then either $8000+colour (sky band, colour 5) or the
 	| four ground colours; there the last one has bit 15 set when colour 5 has to go back from sky to blue, and the one
 | before it when colour 11 changes from the damage meter's to the red of the bottom line
@@ -2158,12 +2111,8 @@ NOLD:	jbsr LRESET			| a briefing: the next picture of the road starts a stage
 	move.w #255,%d0
 2:	clr.l (%a1)+
 	dbra %d0,2b
-	lea TPM,%a0
-	moveq #SKL-1,%d0
-	move.l #ALLG,%d1
-3:	move.l %d1,(%a0)+
-	move.l %d1,(%a0)+
-	dbra %d0,3b
+	st HALL0
+	st HALL0+2
 9:	movem.l (%sp)+,%d0-%d1/%a0-%a1
 	rts
 

@@ -3,7 +3,7 @@ def p(*l):o.extend(l)
 p('| CPC mode 0 screen -> ST low res, 2 bytes at a time through a small table, see OTAB')
 p('PRESENT:','.ifdef NAT','	tst.b NDRV','	beq.s 1f','	move.l #NEND,NVEC','	trap #3','	rts','1:	jbsr NOLD','.endif','	movem.l %d0-%d7/%a0-%a6,-(%sp)','	| the previous frame must be on display before its predecessor is overwritten','.ifdef DEMO','	tst.l PEND','	beq.s 1f','	addq.l #1,STALLS','	move.w VBLC,%d0','.endif','1:	tst.l PEND','	bne.s 1b',
 '	jbsr HUDUP','	clr.b SKYF','	clr.w CSTKN',
-'	lea SBT+1024,%a2','	lea TPM,%a3','	lea LINE0,%a4','	move.l SCR0,%d0','	tst.w CUR','	beq.s 2f','	addq.l #4,%a3','	lea LINE1,%a4','	move.l SCR1,%d0',
+'	lea SBT+1024,%a2','	lea LINE0,%a4','	move.l SCR0,%d0','	tst.w CUR','	beq.s 2f','	lea LINE1,%a4','	move.l SCR1,%d0',
 '2:	move.l %d0,BACK','	movea.l %d0,%a1','	jbsr HUDBR')
 # ---- playfield, 320 pixels: 2 strip groups + 16 centre groups + 2 strip groups per line
 p('	| playfield','	lea WS,%a3','	movea.l RAMB,%a0','	moveq #0,%d0','	move.b 0x1645-0x8000(%a5),%d0','	lsl.w #8,%d0','	adda.l %d0,%a0','	lea 8*64(%a0),%a0','	tst.b WDRAW','	bne.s 2f',

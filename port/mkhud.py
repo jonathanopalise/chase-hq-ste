@@ -50,6 +50,17 @@ def by(n,l):
 by('HSML',[v for c in range(32,96) for v in cols(small.get(chr(c),small[' ']))])      # 64 x 16 bytes
 by('HTIM',[v for g in time for v in cols(g)]);by('HSPD',[v for g in speed for v in cols(g)]);by('HKMH',cols(kmh))
 by('HTRB',cols(turbo));by('HBIG',[v for g in big for v in cols(g)])
+# the big digits once more, by rows: see-through word, coloured word
+rows=lambda g:[v for row in g for v in(sum((q==0)<<(15-i) for i,q in enumerate(row)),sum((q==2)<<(15-i) for i,q in enumerate(row)))]
+def wd(n,l):
+    o.append('	.balign 2\n'+n+':')
+    for i in range(0,len(l),12):o.append('	.dc.w '+','.join('0x%x'%v for v in l[i:i+12]))
+wd('HTIW',[v for g in time for v in rows(g)]);wd('HSPW',[v for g in speed for v in rows(g)])
+# "STAGE" in colour 11, three groups a line: see-through twice, planes 0 1, planes 2 3
+strip=[sum((small[c][y] for c in 'STAGE'),[])+[0]*8 for y in range(8)];l=[]
+for row in strip:
+    for g in range(0,48,16):m,t=rows([row[g:g+16]]);l+=[m,m,t,t,0,t]
+wd('HSTGW',l)
 # what the briefing's own captions still need: the CPC font's numbering and colours
 P=lambda v:((v>>7&1)|(v>>3&1)<<1|(v>>5&1)<<2|(v>>1&1)<<3,(v>>6&1)|(v>>2&1)<<1|(v>>4&1)<<2|(v&1)<<3)
 def B(a,b):

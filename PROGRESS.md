@@ -108,6 +108,15 @@ The five cars to chase are drawn from a supplied sheet, matched to the stages by
 stage) is the same cars repainted: the light and shade of the paint is carried over to three colours the stage's palette already has,
 so traffic costs no colours. The game's own smoke, flames and arrow still go on top of the car being chased. The program needs 802K.
 
+## Where the time goes
+
+Measured with the emulator's profiler over 100 seconds of driving on each stage. One picture takes about 98 ms: drawing the road 25%,
+sprites 22%, mid-screen colour changes 15%, working out the road's shape 12%, the HUD 7%, wiping the last picture 7%, tunnels 3%,
+backdrop 2%, waiting for the display 2%, game logic 2%, controls and sound under 1% each.
+
+The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.
+On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.
+
 ## Next
 
 - Replace the remaining placeholders (gantry, tunnel lamp, smoke and flames, helicopter, backgrounds of stages 2 to 5) with new STE artwork.

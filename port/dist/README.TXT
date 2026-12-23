@@ -38,7 +38,7 @@ Differences from the CPC
   - The sky is a gradient, and the colours of sky, ground and road change
     during the first minute of each stage.
   - There is no speed limiter. Game speed follows the frame rate, which
-    averages about 9 to 10 frames a second depending on the stage.
+    averages about 9 to 11 frames a second depending on the stage.
   - All levels are in memory, so there is no loading between stages.
   - Speech and crash/turbo effects play as DMA samples in the background;
     on the CPC the game froze while they played.

@@ -52,9 +52,16 @@ HMSGL:	.space 2
 HMSGT:	.space 2
 HMSGD:	.space 2
 HTURB:	.space 2
+HDST:	.space 2
+HTME:	.space 2
+HSPE:	.space 2
+HPTS:	.space 2
+HQN0:	.space 4
+HALL0:	.space 4
+HQ0:	.space 160
+HQ1:	.space 160
 HVEND:
 TSD:	.space 288
-TPM:	.space 576+16
 .ifdef NAT
 	.balign 4
 NVARS:
