@@ -118,6 +118,7 @@ NPALP:	.space 26
 NBLU:	.space 2
 NTOP:	.space 2
 NSKV:	.space 2
+NFDUP:	.space 2
 NCMH:	.space 2
 NCMM:	.space 2
 NCMO:	.space 8

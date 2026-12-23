@@ -495,6 +495,41 @@ NLINE:	move.w NY,%d5
 	cmp.w %d0,%d4
 	jble 7f
 	KERBW
+	jbsr NSURF
+7:	| lane markings
+	move.w 24(%a6),%d5
+	beq.s 9f
+	subq.w #1,%d5
+	movea.l %a2,%a1
+	move.w NY,%d3
+	lsr.w #5,%d3
+	lea NLW(%pc),%a0
+	move.b (%a0,%d3.w),%d3
+	lsl.w #2,%d3
+	lea NKM(%pc),%a0
+	move.l (%a0,%d3.w),%d3
+1:	lea 256(%a1),%a1
+	move.w (%a1),%d0
+	rol.w #8,%d0
+	add.w #32,%d0
+	cmp.w #303,%d0
+	bcc.s 2f
+	move.l %d3,%d2
+	moveq #15,%d1
+	and.w %d0,%d1
+	lsr.l %d1,%d2
+	lsr.w #4,%d0
+	lsl.w #3,%d0
+	lea 2(%a4,%d0.w),%a0
+	or.w %d2,8(%a0)
+	swap %d2
+	or.w %d2,(%a0)
+2:	dbra %d5,1b
+9:	movem.l (%sp)+,%d1-%d3/%a1
+	lea -160(%a4),%a4
+	rts
+| kerbs and surface of one road on the empty line a4: from pixel d0 to d4, kerbs d5 wide. d0-d4,a0,a1 used
+NSURF:
 	cmp.w #320,%d0
 	jbge 7f
 	tst.w %d4
@@ -581,37 +616,7 @@ NLINE:	move.w NY,%d5
 2:	bra.s 7f
 3:	and.w %d3,%d2
 	or.w %d2,(%a0)
-7:	| lane markings
-	move.w 24(%a6),%d5
-	beq.s 9f
-	subq.w #1,%d5
-	movea.l %a2,%a1
-	move.w NY,%d3
-	lsr.w #5,%d3
-	move.b NLW(%pc,%d3.w),%d3
-	lsl.w #2,%d3
-	lea NKM(%pc),%a0
-	move.l (%a0,%d3.w),%d3
-1:	lea 256(%a1),%a1
-	move.w (%a1),%d0
-	rol.w #8,%d0
-	add.w #32,%d0
-	cmp.w #303,%d0
-	bcc.s 2f
-	move.l %d3,%d2
-	moveq #15,%d1
-	and.w %d0,%d1
-	lsr.l %d1,%d2
-	lsr.w #4,%d0
-	lsl.w #3,%d0
-	lea 2(%a4,%d0.w),%a0
-	or.w %d2,8(%a0)
-	swap %d2
-	or.w %d2,(%a0)
-2:	dbra %d5,1b
-9:	movem.l (%sp)+,%d1-%d3/%a1
-	lea -160(%a4),%a4
-	rts
+7:	rts
 | kerb d5 wide ending at d0, partly outside. all kept
 NKERB:	movem.l %d0-%d4/%a0,-(%sp)
 	move.w %d0,%d3
@@ -640,30 +645,14 @@ NCLRL:	movea.l %a4,%a0
 	dbra %d4,1b
 2:	rts
 | d0 = left, d4 = right edge in game coordinates: kerbs and surface
-NSPAN2:	movem.l %d1-%d3/%d5,-(%sp)
+NSPAN2:	movem.l %d1-%d3/%d5/%a1,-(%sp)
 	add.w #32,%d0
 	add.w #32,%d4
 	cmp.w %d4,%d0
 	jbge 9f
 	move.w NKW,%d5
-	move.w %d0,%d2			| left kerb
-	move.w %d2,%d3
-	add.w %d5,%d3
-	move.w %d4,-(%sp)
-	move.w %d3,-(%sp)
-	moveq #2,%d1
-	jbsr NSPAN
-	move.w (%sp)+,%d2		| surface
-	move.w (%sp),%d3
-	sub.w %d5,%d3
-	move.w %d3,-(%sp)
-	moveq #0,%d1
-	jbsr NSPAN
-	move.w (%sp)+,%d2		| right kerb
-	move.w (%sp)+,%d3
-	moveq #2,%d1
-	jbsr NSPAN
-9:	movem.l (%sp)+,%d1-%d3/%d5
+	jbsr NSURF
+9:	movem.l (%sp)+,%d1-%d3/%d5/%a1
 	rts
 | byte-swapped lane mark in d0
 NLANE:	movem.l %d1-%d3,-(%sp)
@@ -754,6 +743,7 @@ NFORK:	tst.b NDRV
 	jbeq 3f
 	move.b 0x4ec8-0x8000(%a5),%d6
 3:	cmp.w NYMIN,%d5
+	scc NFDUP			| the line where the road splits has been drawn already
 	jbcc 1f
 	move.w %d5,NYMIN
 1:	lea NKEY,%a0
@@ -766,8 +756,10 @@ NFORK:	tst.b NDRV
 	move.b 0x4f93-0x8000(%a5),%d0
 	move.b 2(%a1,%d0.w),(%a0)
 	jbsr NROW
+	tst.b NFDUP
+	jbeq 1f
 	jbsr NCLRL
-	move.w 0x500(%a2),%d4		| kerbs go by both branches together, so they match the road before the fork
+1:	move.w 0x500(%a2),%d4		| kerbs go by both branches together, so they match the road before the fork
 	rol.w #8,%d4
 	move.w 0x300(%a2),%d0
 	rol.w #8,%d0

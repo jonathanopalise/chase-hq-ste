@@ -61,6 +61,10 @@ The 256-pixel version without the limiter ran at about 10.
 
 On stage 1 the largest single cost is now the sprite blits, at about a fifth of each frame.
 
+At a fork the original routine still filled in the CPC's picture of the split road, which nobody saw. With that gone, and
+both branches drawn by the same routine as the ordinary road, forks went from about 4.5 to 6.8 frames a second. Stages 1 to 5
+now run at 9.2, 8.9, 8.6, 8.9 and 8.4 in the shorter test.
+
 ## Verification
 
 - 28,700 frames across all five stages and the ending match the original's game state on every frame (the

@@ -720,6 +720,16 @@ ov(0x23e1,W('	moveq #2,%d0\n	jbsr WOBJ')+'	addq.w #1,%a2',next=(0x23e3,),use=ALL
 ov(0x23c1,W('	jbsr WCAR')+'	move.b '+R(0x1757)+',%d0',next=(0x23c4,),use=ALLU,de={'A'})
 ov(0x12ef,W('	jbsr WFADE')+'	move.b '+R(0x1645)+',%d0',next=(0x12f2,),de={'A'})
 ov(0x5074,W('	move.w {HL},%d0\n.ifdef NAT\n.ifndef NATS\n	jbsr NFORK\n.endif\n.else\n	jbsr WFORK\n.endif')+'	subq.b #1,{HL}',next=(0x5075,),use={'H','L',"A'"},de={'Z','S','P','A'})
+# split road: from here to 5073 the original works out the pushes and masks for the CPC picture and draws the line there.
+# Nobody sees that: NFORK (at 5074) draws the real one. Only what later lines need is kept: L one lower, A' turned one bit
+ov(0x4e1c,'''	move.w {HL},%d4
+	subq.b #1,%d4
+	and.w #255,%d4
+	or.w #0x7f00,%d4
+	move.w %d4,{HL}
+	move.b 8(%a6),%d0
+	rol.b #1,%d0
+	move.b %d0,8(%a6)''',next=(0x5074,),use={'H','L',"A'"},de={'A','H','L',"A'",'Z','S','P','C_'})
 ov(0x4617,'	move.w {DE},(%a6)'+W('	moveq #0,%d0\n	move.b (%a6),%d0\n	jbsr WWALL\n	move.w {DE},(%a6)')+'	move.b {BC},1(%a6)\n	move.w (%a6),{BC}',next=(0x4618,),use={'B','C','D','E','H','L','IY'},de={'A'})
 ov(0x469f,'	jbsr WFILLR',next=(0x46d4,),use={'B','C','D','E','H','L'},de={'A','Z','S','P'})
 ov(0x46eb,'	jbsr WFILLR',next=(0x4720,),use={'B','C','D','E','H','L'},de={'A','Z','S','P'})
