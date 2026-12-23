@@ -67,6 +67,7 @@ NS_PW:	.space 2
 NS_STR:	.space 2
 NS_PL:	.space 2
 NFND:	.space 2
+NFTG:	.space 2
 PTRY:	.space 2
 NBR:	.space 2
 VTOP:	.space 2

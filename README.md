@@ -32,6 +32,10 @@ all turn from green to orange to red together (`DAMAGE` in `port/mkart.py`), and
 
 The player's car has its own settings in `port/art/car.py`: its width on screen (one number), and which cells of the
 sheet `port/art/car.png` hold which view. That sheet is not in this repository; without it the CPC's car is used.
+The cars to chase and the traffic are set in `port/art/foes.py`: where each car is on the sheet `port/art/foes.png`, which stage
+it is chased on, and which two are that stage's traffic. The traffic is the same cars in other paint, picked from the colours the
+stage already has, or chosen by hand in `PAINT`. This sheet is not in the repository either.
+
 Backdrops are listed in `BACK` in `port/art/items.py`: 768 pixels wide, up to 48 lines high, sky in one colour. A stage with one
 gets its colours chosen for scenery, cars and backdrop together, plus `BACKX` colours that only the backdrop uses. They are not
 in this repository either; without them a stage keeps the CPC's hills.

@@ -2253,16 +2253,18 @@ NBIG2:	moveq #0,%d0			| perspective size, as the game works it out
 | things in the road (hook 3660): IX = record, B = distance
 NROAD:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	clr.b NFND
-	cmp.b #0xff,15(%a2)		| blowing up
-	jbeq 9f
+	clr.b NFTG
 	move.b 9(%a2),1(%a6)
 	move.b 10(%a2),(%a6)
 	move.w (%a6),%d4
 	jbsr NFIND
 	move.l %a0,%d0
 	jbeq 9f
+	cmp.b #0xff,15(%a2)		| the car being chased: the game goes on to its smoke, flames and arrow
+	seq NFTG
+	jbeq 1f
 	st NFND
-	tst.b SMODE
+1:	tst.b SMODE
 	jbne 9f
 	move.b 2(%a2),1(%a6)
 	move.b 3(%a2),(%a6)

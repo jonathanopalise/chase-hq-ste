@@ -52,4 +52,6 @@ port/art/car.png
 port/art/hud.png
 # and the backdrops: without them a stage keeps the CPC hills
 port/art/back*.png
+# and the other cars: without them the CPC ones are used
+port/art/foes.png
 port/p_*/

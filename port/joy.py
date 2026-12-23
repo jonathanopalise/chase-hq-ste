@@ -1,5 +1,7 @@
 # joystick build: on-screen prompts (same length, last-character flag preserved)
 P=[(b'PRESS GEAR TO PLAY',b'PRESS FIRE TO PLAY'),(b'ESC TO REDEFINE KEYS',b'HOLD FIRE FOR TURBO.'),(b'PUSH GEAR BUTTON',b'PUSH FIRE BUTTON'),(b'PRESS GEAR TO CONTINUE',b'PRESS FIRE TO CONTINUE')]
+import os
+if os.path.exists('art/foes.png'):P.append((b'BLUE BRITISH SPORTS CAR.. OVER',b'WHITE BRITISH SPORTS CAR. OVER'))       # the drawn one is white
 for f,o in(('snap.bin','snapste.bin'),('levels.bin','levelste.bin')):
     d=bytearray(open(f,'rb').read()[:65536]);s=bytes(c&127 for c in d)
     for a,b in P:

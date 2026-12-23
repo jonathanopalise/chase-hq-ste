@@ -74,7 +74,7 @@ now run at 9.2, 8.9, 8.6, 8.9 and 8.4 in the shorter test.
 - `flick.sh` records the emulator's real output frame by frame. It found two faults that memory dumps had hidden: the
   old screen was reused one frame too early, and up to 38% of frames had a stripe edge coloured late. After the fixes,
   about 23,000 frames on the title screen and all five stages show neither.
-- The program needs about 723K of free memory. The CPC's memory is moved into place over its own starting copy, and the
+- The program needs about 802K of free memory. The CPC's memory is moved into place over its own starting copy, and the
   gaps its 64K alignment leaves hold the second screen and converted sprites. `ltest.sh` checks nine load positions. It has not been tried on a 1 MB machine with a real TOS.
 
 ## Damage meter
@@ -102,8 +102,14 @@ of hills once a crest hides them, so a taller backdrop takes its place from the 
 three colours to itself: 12 to 14 are yellow, red and orange for the read-outs down to line 47, the backdrop's own from line 48,
 and the road's below the horizon. Stage 1 went from 10.3 to 9.9 frames a second on the short test. The program needs 723K.
 
+## Other cars
+
+The five cars to chase are drawn from a supplied sheet, matched to the stages by what the briefings call them. The traffic (two kinds a
+stage) is the same cars repainted: the light and shade of the paint is carried over to three colours the stage's palette already has,
+so traffic costs no colours. The game's own smoke, flames and arrow still go on top of the car being chased. The program needs 802K.
+
 ## Next
 
-- Replace the remaining placeholders (other cars, gantry, tunnel lamp, background) with new STE artwork.
+- Replace the remaining placeholders (gantry, tunnel lamp, smoke and flames, helicopter, backgrounds of stages 2 to 5) with new STE artwork.
 - Reduce the cost of the sprite blits.
 - Test on a real STE.

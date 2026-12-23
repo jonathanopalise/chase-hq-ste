@@ -7,8 +7,10 @@ import numpy as np
 from PIL import Image,ImageDraw
 from items import *
 import audit,mkcar
+from car import WIDTH
 LEV=(84,70,58,48,40,33,27,22,17,12)      # sizes, in the units of the game's own perspective table (74 = "nearest size")
 SKY=(0,0,255)
+FOEW=2.2                                # and the car to be chased
 BACKW,BACKHUE=4500,2.2                              # how much a backdrop counts when the stage's colours are chosen
 # colour 11 belongs to the damage meter, whose cells all change together: light, moderate, serious damage
 METER=11;DAMAGE=((0,221,0),(255,136,0),(238,0,0))
@@ -33,13 +35,52 @@ def tower():
             t[y,x]=T[s,x]
         else:t[y,x]=T[y,x-9]
     t=np.hstack([t[:,:120],t[:,124:]]);return trim(t),trim(lamp)
-_t=None
+_t=None;FM={}                              # FM: pictures of this stage's cars
 def master(n):
     global _t
+    if n in FM:return trim(FM[n])
     d=ITEMS[n]
     if 'special' in d:
         _t=_t or tower();return _t[d['special']=='lamp']
     return trim(cut(d['box']))
+# ---- the cars you chase, and the traffic: the same cars in other paint
+from foes import *
+_f=None
+def foe(c):
+    """picture (with a 4th value: solid) and which pixels are paint"""
+    global _f
+    if _f is None:_f=np.array(Image.open('art/'+FOES).convert('RGB')).astype(int)
+    d=CARS[c];x0,y0,x1,y1=d['box'];r=_f[y0:y1,x0:x1];o=(r!=_f[0,0]).any(2);b=np.zeros(o.shape,bool)
+    for q in d['body']:b|=(r==q).all(2)
+    for a0,b0,a1,b1 in d.get('keep',()):b[b0:b1,a0:a1]=False
+    return np.dstack([r,o*255]),b
+def repaint(c,ramp):
+    """the paint's light and shade carried over to three other colours, dark to light"""
+    r,b=foe(c);r=r.copy();l=lab(r[...,:3])[...,0];lo,hi=np.percentile(l[b],4),np.percentile(l[b],96);t=np.clip((l-lo)/(hi-lo),0,1)*2
+    R=np.array(ramp,float);i=np.minimum(t.astype(int),1);f=(t-i)[...,None];v=R[i]*(1-f)+R[i+1]*f;r[b,:3]=np.round(v[b]).astype(int);return r
+def paints(pal,use):
+    """all sensible sets of three colours in a stage's palette, best first: (score, colours)"""
+    L=lab(np.array(pal));r=[];ch=lambda v:np.hypot(v[1],v[2])
+    for d in use:
+        for m in use:
+            for l in use:
+                a,b,c=L[d],L[m],L[l]
+                if not(b[0]-a[0]>.07 and c[0]-b[0]>.05 and .3<b[0]<.93):continue
+                far=lambda p,q:abs((np.arctan2(p[2],p[1])-np.arctan2(q[2],q[1])+np.pi)%(2*np.pi)-np.pi)
+                if ch(b)<.05:                             # grey: only with greys
+                    if max(ch(a),ch(c))>.05:continue
+                    bad=.25
+                else:
+                    if ch(a)<.05:                         # shadow: near-black, or a darker shade of the same paint
+                        if a[0]>.42:continue
+                        bad=.12
+                    elif far(a,b)>.75:continue
+                    else:bad=far(a,b)*.1
+                    if ch(c)<.05:bad+=.08                 # highlight: white or cream, or a lighter shade
+                    elif far(c,b)>.8:continue
+                    else:bad+=far(c,b)*.1
+                gap=abs((b[0]-a[0])-.2)+abs((c[0]-b[0])-.15);r.append((min(ch(b),.2)*2-bad-gap*.6,[pal[d],pal[m],pal[l]]))
+    return sorted(r,key=lambda q:-q[0])
 def scale(r,w,h):
     """area average, edges decided by coverage"""
     import cv2
@@ -131,6 +172,13 @@ def stage(L):
                 for T,(w,h) in zip(LEV,S):
                     k=min(range(1,21),key=lambda b:abs(m[0xfe00+b]-T));cw=m[ad+5*(min(k-1,10)>>1)]*4;dx.append(round(cw/2-w/2))
                 r.append(('road',ad,0,n,False,S,dx))
+    if os.path.exists('art/'+FOES):
+        m=audit.ram(L-1)
+        for q,(c,ad) in enumerate(zip(STAGES[L],FOEAT[L])):
+            n='foe%d%d'%(L,q);M=trim(foe(c)[0]);H0,W0=M.shape[:2];w0=CARS[c]['w']*WIDTH/50;FM.setdefault(n,M);ITEMS[n]=dict(h=w0*H0/W0,foe=c);S=[];dx=[]
+            for T in LEV:
+                w=max(4,round(w0*T/74));h=max(3,round(w*H0/W0));S.append((w,h));k=min(range(1,21),key=lambda b:abs(m[0xfe00+b]-T));dx.append(round(m[ad+5*(min(k-1,10)>>1)]*2-w/2))
+            r.append(('road',ad,0,n,False,S,dx))
     return r
 def hills(L):
     m=audit.ram(L-1);from collections import Counter
@@ -142,14 +190,15 @@ def main():
         E=stage(L);cols=[];w=[]
         names=sorted({e[3] for e in E})
         for n in names:                                   # the drawings, as they look scaled down
+            if n[:3]=='foe' and n[-1]!='0':continue       # the traffic has to do with what is there
             M=master(n);S=[e[5] for e in E if e[3]==n][0];tot=0
             for (ww,hh),wt in((S[1],1.),(S[4],.5)):
-                c,o=scale(M,ww,hh);p=c[o];cols.append(p);w.append(np.full(len(p),wt*(3000/max(len(p),600))**.5*(1 if len(p)>400 else .6)))
+                c,o=scale(M,ww,hh);p=c[o];wt*=FOEW if n[:3]=='foe' else 1;cols.append(p);w.append(np.full(len(p),wt*(3000/max(len(p),600))**.5*(1 if len(p)>400 else .6)))
         if CX:                                            # the player's car, on every stage
             for p,wt in zip(CX,(1.3,2.)):cols.append(p);w.append(np.full(len(p),wt))
         BD=backdrop(L);hc={} if BD else hills(L);s=sum(hc.values())
         for p,k in hc.items():cols.append(np.array([CPC[p]],float));w.append([2000*k/s])
-        for p,k in {1:1,2:.8,14:.35,15:.4,6:.1,7:.1}.items():cols.append(np.array([CPC[p]],float));w.append([1500*k])      # cars, for now
+        for p,k in ({14:.1,6:.15,7:.15} if FM else {1:1,2:.8,14:.35,15:.4,6:.1,7:.1}).items():cols.append(np.array([CPC[p]],float));w.append([1500*k])      # cars, for now
         FIX=[tuple(int(c,16)*17 for c in s) for s in mkcar.K.KEEP] if CX else []
         fx=[(0,0,0),SKY,(255,255,255)]+FIX;BX=[]
         if BD:
@@ -164,6 +213,15 @@ def main():
         # drawings never use colour 5: above the horizon it is the changing sky
         pen=[0 if p<2 else int(near(np.array(CPC[p]),PA)) for p in range(16)]
         pen[2]=2
+        if FM:                                            # paint the traffic: strong colours, unlike the chased car and each other
+            use=[i for i in range(11) if i!=5];cand=paints(pal,use)
+            r,b=foe(STAGES[L][0]);had=[lab(r[b][:,:3]).mean(0)];got=[]
+            for q in(1,2):
+                p=PAINT.get((L,q))
+                if p:u=np.array([pal[i] for i in use]);p=[tuple(int(v) for v in u[int(near(np.array([int(h,16)*17 for h in c],float),u))]) for c in p]
+                else:p=max(cand,key=lambda c:c[0]+2.5*min(.25,min(np.hypot(*(lab(np.array(c[1][1]))-h)[1:])+.25*abs((lab(np.array(c[1][1]))-h)[0]) for h in had)))[1]
+                had.append(lab(np.array(p[1])));got.append(p);FM['foe%d%d'%(L,q)]=repaint(STAGES[L][q],p)
+            print('  traffic paint',[(STAGES[L][q+1],' '.join('%x%x%x'%tuple(v//17 for v in c) for c in p)) for q,p in enumerate(got)])
         sprites={}
         for e in E:
             for mir in((False,True) if ITEMS[e[3]].get('mirror') else (False,)):
