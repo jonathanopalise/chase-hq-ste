@@ -18,7 +18,6 @@ Controls (joystick in port 1, the normal joystick port)
 Keyboard (not needed for driving)
   P             pause (tap fire, then let go of everything, to resume)
   ESC           end the current game
-  F1 / F2       English / French (on the title screen)
   F10           quit to the desktop
 
 Differences from the CPC
@@ -44,9 +43,9 @@ Differences from the CPC
   - All levels are in memory, so there is no loading between stages.
   - Crash and turbo effects play as DMA samples in the background; on the
     CPC the game froze while they played. The CPC's own speech is gone.
-  - With 2 MB or more, and in English, the radio messages during the game
-    are spoken instead of written. On 1 MB, in French, or without
-    SPEECH.DAT they are captions.
+  - With 2 MB or more the radio messages during the game are spoken instead
+    of written. On 1 MB, or without SPEECH.DAT, they are captions.
+  - English only: the French texts are gone.
   - Both files are packed. After loading, unpacking takes about 9 seconds
     for the game and 13 for the speech.
   - Driving is on the joystick only, so the key redefinition screen is gone.

@@ -160,7 +160,6 @@ SPLD:	.long 0
 SAYN:	.long 0
 SAYB:	.word 0
 SPMODE:	.word 0
-SPTMP:	.word 0
 SPRND:	.word 0
 VBLC:	.word 0
 CUR:	.word 0

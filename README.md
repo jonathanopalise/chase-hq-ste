@@ -68,7 +68,7 @@ are only captions.
 | `mkhud.py` | Turns the glyph sheet `art/hud.png` into column data for the read-outs |
 | `mkpack.py`, `st/unp.s`, `st/inflate.s` | Pack the program and the speech for the disk (zlib's format), and unpack them on the STE |
 | `st/say.s` | Which speech sample belongs to which message |
-| `joy.py` | On-screen prompts for the joystick, and the missing roof on stage 3 |
+| `joy.py` | On-screen prompts for the joystick, removal of the French texts, and the missing roof on stage 3 |
 | `st/main.s` | Start-up, interrupts, joystick, sound, exit |
 | `st/nat.s` | Native drawing: two-plane road, Timer B colours, blitter sprites, background, dirty rectangles |
 | `st/wide.s` | Finds the objects that are only visible in the extra 32 pixels each side |

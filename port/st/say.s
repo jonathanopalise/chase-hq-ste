@@ -1,4 +1,4 @@
-| Speech samples in place of captions. They are only there if there was memory for them (SPLD not 0) and in English.
+| Speech samples in place of captions. They are only there if there was memory for them (SPLD not 0).
 | The game starts a message with its address and an importance; a more important one cuts another off, as with captions.
 | Numbers: place in SAY in mkpack.py
 F009 = 1
@@ -61,11 +61,7 @@ SYSEE:	.dc.w F032,0
 SYTUP:	.dc.w F043,0
 | in use? (not equal: yes)
 SPON:	tst.l SPLD
-	beq.s 1f
-	tst.b 0x1644-0x8000(%a5)
-	seq SPTMP			| French: captions
-	tst.b SPTMP
-1:	rts
+	rts
 | message d3.w has been accepted
 SPMSG:	clr.b SPMODE
 	bsr SPON

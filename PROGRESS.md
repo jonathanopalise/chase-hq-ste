@@ -134,6 +134,8 @@ The CPC's five speech clips are gone, so setting off now has a caption (or a sam
 The program packs from 562K to 185K and the speech from 623K to 310K, so both fit on one 720K floppy. Unpacking takes 9.3 and
 13.5 seconds on the emulated 8 MHz machine.
 
+The French texts, the language keys on the title screen and the code choosing between the two are gone.
+
 The exactness check had not been building since the HUD rewrite (a missing variable), and its script did not make that clear.
 Both are fixed, and all five stages pass again.
 

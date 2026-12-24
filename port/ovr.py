@@ -23,6 +23,9 @@ ov(0x0bed,'''
 	lea 0x59ab-0x8000(%a5),%a1
 	jbsr LEVCPY''',use={'A'},de=ALLDEF)
 ov(0x0c52,'	jmp TRAP')
+# English only: the language keys on the title screen and every choice between the two texts are gone
+ov(0x06cd,'',next=(0x06e8,),de={'A','Z','S','P'})
+for a,b in((0x0fff,0x139f),(0x117c,0x1185),(0x1e79,0x1e86),(0x3c5f,0x3c68)):ov(a,'',next=(b,),de={'A','Z','S','P'})
 # setting off: always a caption, as on the 64K CPC, and none of the 128K one's speech (trace.c changes the original the same way)
 # captions or samples: say.s
 ov(0x035f,'	move.w #L0362-ST,-(%sp)\n	jbra L1db4',next=(0x0362,0x1db4),use={'A','H','L'},nofall=1)

@@ -42,7 +42,7 @@ for n in names:
     l=os.path.getsize('smp/%s.raw'%n)&~1;t.append('\t.long SM_%s\n\t.word %d'%(n,l))
 km=[0x80]*128
 def k(sc,cpc):km[sc]=cpc
-for sc,c in {0x01:66,0x19:27,0x3b:13,0x3c:14}.items():k(sc,c)   # ESC, P, F1, F2 only: driving is on the joystick
+for sc,c in {0x01:66,0x19:27}.items():k(sc,c)   # ESC and P only: driving is on the joystick
 t.append('KEYMAP: .byte '+','.join('0x%x'%v for v in km));t.append('\t.balign 2')
 for n in names:t+=['SM_%s:	.incbin "../smp/%s.raw"'%(n,n),'\t.balign 2']
 hw=[(1,1,1),(1,1,1),(0,2,1),(2,2,1),(0,0,1),(2,0,1),(0,1,1),(2,1,1),(2,0,1),(2,2,1),(2,2,0),(2,2,2),(2,0,0),(2,0,2),(2,1,0),(2,1,2),(0,0,1),(0,2,1),(0,2,0),(0,2,2),(0,0,0),(0,0,2),(0,1,0),(0,1,2),(1,0,1),(1,2,1),(1,2,0),(1,2,2),(1,0,0),(1,0,2),(1,1,0),(1,1,2)]
@@ -58,7 +58,7 @@ t.append('NMIX:	.dc.w '+','.join('0x%x'%S(*[(a+b+1)//2 for a,b in zip(C[P2(v)[0]
 N=[0,14,2,3,4,5,6,7,8,9,15,12];t.append('NPAL:	.dc.w '+','.join('0x%x'%S(*C[k]) for k in N))
 O=[0,14,2,3,4,5,6,7,8,9,13,12];t.append('NPALO:	.dc.w '+','.join(['0x%x'%S(*C[k]) for k in O]+['0xff0','0xf00','0xfc3','0x%x'%S(*C[15])]))
 open('st/tables.s','w').write('\n'.join(t)+'\n')
-bss=[('POOL2',65536),('OLDSSP',4),('SPLD',4),('SPTAB',320),('SAVE',64),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('RAMB',4),('NARN',28),('NARP',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('SMPQ',2),('SPKT',2),('SAYN',4),('SAYP',4),('SAYB',2),('SPMODE',2),('SPTMP',2),('SPRND',2),('YMD',2),('YMS',6),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('LINE0',1024),('LINE1',1024),('BSS1',0),('SCRBUF',32000+256),('',2048),('SSTK',0),('',1024),('USTK',4)]
+bss=[('POOL2',65536),('OLDSSP',4),('SPLD',4),('SPTAB',320),('SAVE',64),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('RAMB',4),('NARN',28),('NARP',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('SMPQ',2),('SPKT',2),('SAYN',4),('SAYP',4),('SAYB',2),('SPMODE',2),('SPRND',2),('YMD',2),('YMS',6),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('LINE0',1024),('LINE1',1024),('BSS1',0),('SCRBUF',32000+256),('',2048),('SSTK',0),('',1024),('USTK',4)]
 q=['\t.bss','\t.balign 4'];off=0
 for n,l in bss:
     if n:q.append(n+':')
