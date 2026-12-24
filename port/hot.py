@@ -825,7 +825,8 @@ ov(0x46eb,'	jbsr WFILLR',next=(0x4720,),use={'B','C','D','E','H','L'},de={'A','Z
 ov(0x276c,'\n.ifdef NAT\n	NCALL NOBJ\n	jbra L28b4\n.endif\n	move.b {DE},1(%a6)\n	move.b '+R(0x276d)+',(%a6)\n	move.w (%a6),{DE}',next=(0x276e,0x28b4),use=ALLU,de=set())
 ov(0x268e,'	jbsr TTILE\n	move.b %d0,(%a6)\n	move.b {BC},1(%a6)\n	move.w (%a6),{BC}',next=(0x268f,),use={'A','B','C'},de={'B'})
 ov(0x2508,'\n.ifdef NAT\n	NCALL NBAR\n.endif\n'+'	move.b 0x35(%a3),%d0',next=(0x250b,),use=ALLU,de={'A'})
-ov(0x4608,'\n.ifdef NAT\n	NCALL NTUN\n.endif\n'+'	move.b %d0,(%a6)\n	move.b {DE},1(%a6)\n	move.w (%a6),{DE}',next=(0x4609,),use=ALLU,de={'D'})
+# the rest of 455b only fills the CPC's own screen, which nobody sees
+ov(0x4608,'\n.ifdef NAT\n	NCALL NTUN\n.ifndef NATS\n	jbra L4720\n.endif\n.endif\n'+'	move.b %d0,(%a6)\n	move.b {DE},1(%a6)\n	move.w (%a6),{DE}',next=(0x4609,0x4720),use=ALLU,de={'D'})
 ov(0x13b2,'''
 .ifdef HUD
 .ifndef WNOC
@@ -995,3 +996,99 @@ ov(0x528f,'''	move.w {BC},(%a6)
 	dbra {HL},1b
 	add.b #21,{DE}
 	and.w #255,{BC}''',next=(0x52da,),use={"C'","B'","D'","E'","H'","L'",'B','C','D','E','IY'},de={'A',"C'","D'","E'","L'",'B','E','H','L','Z','S','P','C_'})
+# ---------------------------------------------------------------- objects by segment, 23bd: straight on to the next segment with anything in it
+ov(0x23bd,'''	move.w {BC},(%a6)
+	moveq #0,%d4
+	move.b (%a6),%d4		| segments left; now how many before...
+	tst.b '''+R(0x1757)+'''		| ... the next car,
+	beq.s 1f
+	move.l %a5,%d0
+	move.b '''+R(0x363b)+''',1(%a6)
+	move.b '''+R(0x363c)+''',(%a6)
+	move.w (%a6),%d0
+	movea.l %d0,%a0
+	moveq #0,%d0
+	move.b %d4,%d0
+	sub.b (%a0),%d0
+	bcs.s 1f
+	cmp.w %d4,%d0
+	bge.s 1f
+	move.w %d0,%d4
+1:	tst.b '''+R(0x23c8)+'''		| ... the helicopter,
+	beq.s 2f
+	move.w {BC},(%a6)
+	moveq #0,%d0
+	move.b (%a6),%d0
+	subq.w #3,%d0
+	bmi.s 2f
+	cmp.w %d4,%d0
+	bge.s 2f
+	move.w %d0,%d4
+2:	tst.b '''+R(0x23cb)+'''		| ... the tunnel
+	beq.s 3f
+	move.w %a3,%d0
+	sub.b '''+R(0x455e)+''',%d0
+	and.w #255,%d0
+	cmp.w %d4,%d0
+	bge.s 3f
+	move.w %d0,%d4
+3:	tst.w %d4
+	beq.s 5f
+4:	movea.l {HL},%a0		| something on the right or left?
+	tst.b (%a0)
+	bne.s 5f
+	add.b {BC},{HL}
+	movea.l {HL},%a0
+	sub.b {BC},{HL}
+	tst.b (%a0)
+	bne.s 5f
+	subq.b #1,{HL}
+	addq.l #4,%a2
+	subq.l #1,%a3
+	sub.w #256,{BC}
+	subq.w #1,%d4
+	bne.s 4b
+5:'''+W('	clr.b DRAWN')+'''
+	cmp.w #256,{BC}
+	jbcs L23ed
+	move.w %a2,-(%sp)''',next=(0x23bf,0x23ed),use=ALLU,de={'B','H','L','IX','IY','A'})
+# where the road's edges and lanes are at each segment, 2c18: 7a..7d for one side, up to 7e for the other
+ov(0x2c18,'''	move.w {BC},(%a6)
+	moveq #0,%d0
+	move.b (%a6),%d0
+	subq.w #1,%d0
+	movea.l {DE},%a1
+1:	moveq #0,%d4
+	move.b (%a3)+,%d4
+	add.b %d4,%d4
+	not.b %d4
+	subq.b #1,%d4
+	lea 0x7a00-0x8000(%a5),%a0
+	adda.w %d4,%a0
+	moveq #3,%d4
+	and.b (%a1),%d4
+	bne.s 3f
+	move.w (%a0),-(%a4)
+	move.w 0x400(%a0),-(%a4)
+2:	addq.b #1,{DE}
+	movea.l {DE},%a1
+	dbra %d0,1b
+	and.w #255,{BC}
+	bra.s 9f
+3:	subq.w #1,%d4
+	lsl.w #8,%d4
+	move.w (%a0,%d4.w),-(%a4)
+	tst.b (%a1)
+	bmi.s 5f
+	btst #6,(%a1)
+	beq.s 4f
+	add.w #0x100,%d4
+4:	add.w #0x200,%d4
+	move.w (%a0,%d4.w),-(%a4)
+	bra.s 2b
+5:	add.w #0x100,%d4
+	btst #6,(%a1)
+	beq.s 4b
+	move.w 0x400(%a0),-(%a4)
+	bra.s 2b
+9:''',next=(0x2c55,),use={'B','C','D','E','IY'},de={'A','B','D','E','IY',"A'","B'","C'","D'","E'","H'","L'",'Z','S','P','C_'})

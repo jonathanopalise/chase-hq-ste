@@ -140,7 +140,18 @@ all five stages with every lane place computed (`LFULL`), and again with junk in
 was also run beside the old one on all five stages (about 120,000 stretches of road): same pixels, same colours, same state afterwards.
 Stage 1 went from 665,000 to 610,000 processor cycles a picture. Test runs on stages 1 to 5 went from 12.9, 13.2, 9.9, 12.9 and 12.9 to
 14.4, 14.6, 11.0, 14.2 and 14.4 frames a second with three screens. With two, stage 1 went from 12.4 to 13.5 and stage 3 from 9.7 to 10.4.
-Copying the solid parts of sprites without their masks was looked into and dropped: 0.3 to 1% at best.
+
+Stage 3 was the slowest because of what stands beside its road: tower blocks, and a row of gantries. What helped:
+
+- Sprites are cut into rectangles when the artwork is built (`bands.py`). Solid ones are copied, one blitter pass a plane; only the rest
+  is cut out and laid over (`NBANDS`). Tower blocks take about half the time; most other things gain little.
+- The gantries' legs are stacks of small CPC tiles. They were drawn a tile at a time, and are now one sprite, tiled in advance (`TALL`).
+- Gantry bars and tunnel walls are filled as rectangles by the blitter, not line by line by the CPU (`NHR`).
+- The scan for things beside the road (23bd) goes straight to the next segment that has any, and the table of edges by segment (2c18) was
+  rewritten. In tunnels the CPC's own drawing, which nobody sees, is skipped.
+
+Test runs on stages 1 to 5 went from 14.4, 14.6, 11.0, 14.2 and 14.4 to 15.7, 15.6, 13.2, 15.0 and 15.5 frames a second with three
+screens. With two, stage 1 went from 13.5 to 14.7 and stage 3 from 10.4 to 12.4. The program needs 824K, 13K more than before.
 
 The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.
 On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.
@@ -163,5 +174,5 @@ Both are fixed, and all five stages pass again.
 ## Next
 
 - Replace the remaining placeholders (gantry, tunnel lamp, smoke and flames, helicopter, backgrounds of stages 2 to 5) with new STE artwork.
-- Reduce the cost of the sprite blits.
+- Reduce the cost of wiping the last picture's sprites, and of the sprites themselves.
 - Test on a real STE.

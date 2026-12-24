@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The player's car: art/car.png -> st/car.s, following art/car.py"""
+import bands
 import sys,os
 sys.path.insert(0,'art')
 import numpy as np, cv2
@@ -40,7 +41,7 @@ SHAD=((0xbf44,'shadow0'),(0xc744,'shadow1'),(0xdf40,'shadow2'))
 def build(choose,near):
     """-> assembler text, the 15 colours, pixels for the palettes"""
     if not os.path.exists('art/'+K.SHEET):
-        return '| no art/%s: the car keeps the CPC graphics\nCARTAB:	.dc.w 0\nCARIMG:	.dc.w 0\nCARBYTES = 2\nCARN = 1\n'%K.SHEET,None,None
+        return '| no art/%s: the car keeps the CPC graphics\nCARTAB:	.dc.w 0\nCARIMG:	.dc.w 0\nCARBYTES = 2\nCARN = 1\nCARBL:	.dc.l 0\n'%K.SHEET,None,None
     P=pictures();f=P['level0'][3];cols=np.vstack([c[o] for n,(c,o,b,_) in P.items() if n[:2]!='sh'])
     w=np.concatenate([np.full(int(o.sum()),1. if n[0] in 'lud' and n!='light' else 12.) for n,(c,o,b,_) in P.items() if n[:2]!='sh'])
     pal=choose(cols,w,[(0,0,0),(255,255,255)],15);PA=np.array(pal)
@@ -72,6 +73,11 @@ def build(choose,near):
     for n in dict.fromkeys(n for n,_ in img):
         c,o,b,_=P[n];q=np.where(o,near(c,PA)+1,0);h,w=q.shape;q=np.hstack([q,np.zeros((h,w%2),int)]);v=(q[:,::2]<<4|q[:,1::2])
         out.append('CARP_%s:'%n);out+=['	.byte '+','.join(map(str,r)) for r in v.tolist()]
+    out.append('	.balign 2');bl=[]
+    for n,m in img:
+        q=np.where(P[n][1],near(P[n][0],PA),-1);q=q[:,::-1] if m else q;t=bands.table(bands.bands(q)[0],0)
+        out.append('CARB%d:	.dc.w '%len(bl)+','.join(map(str,t)));bl.append('CARB%d'%len(bl))
+    out.append('CARBL:	.dc.l '+','.join(bl))
     out.append('	.balign 2\nCARBYTES = %d\nCARN = %d\n'%(size,len(img)));print('car',{n:P[n][1].shape[::-1] for n in('level0','level2')},'images',len(img),'bytes when unpacked',size)
     show=np.vstack([P[n][0][P[n][1]] for n in('level0','up2')]);small=np.vstack([P[n][0][P[n][1]] for n in('hand1','light')])
     return '\n'.join(out),PA,(show,small)

@@ -1433,6 +1433,7 @@ NSKY:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 | ---------------------------------------------------------------- sprites
 | NS_X left edge (screen), NS_B screen line of row 0 (the lowest), NS_SRC cpc address, NS_W bytes per row, NS_H rows,
 | NS_M bit 0 mirrored, bit 7 upside down, NS_C lowest line that may be drawn
+TALL = 96				| height of the ready-tiled posts
 NSPR:	| find it among the converted ones
 	move.w NS_SRC,%d0
 	moveq #0,%d1
@@ -1474,7 +1475,14 @@ NSPR:	| find it among the converted ones
 	addq.w #1,%d0
 	mulu #10,%d0
 	move.w %d0,NS_STR
-	jbra NBLIT
+	move.w NS_R,%d1			| only so many of the lowest rows
+	beq.s 5f
+	move.w NS_H,%d2
+	sub.w %d1,%d2
+	move.w %d1,NS_H
+	mulu %d2,%d0
+	add.l %d0,NS_P
+5:	jbra NBLIT
 | new sprite: a0 = free slot, d0/d1 = key
 NCONV:	move.l %a0,-(%sp)
 	move.w NS_W,%d2
@@ -1510,6 +1518,8 @@ NCONV:	move.l %a0,-(%sp)
 	move.l %a5,%d4
 	move.w %d0,%d4
 	movea.l %d4,%a2			| source
+	move.w NS_T,NS_TC
+	move.l %a2,NS_TS
 	lea NTB,%a3
 	lea NTM,%a4
 	move.w NS_H,NCNT
@@ -1561,7 +1571,11 @@ NCW:	moveq #0,%d4			| four CPC bytes -> one word of mask and planes
 	movea.l (%sp)+,%a1
 	suba.w NCRB,%a1
 	adda.w NS_W,%a2
-	subq.w #1,NCNT
+	subq.w #1,NS_TC			| tiled: from the start again
+	bne.s 1f
+	movea.l NS_TS,%a2
+	move.w NS_T,NS_TC
+1:	subq.w #1,NCNT
 	jbne NCR
 	lea ST,%a6
 	movea.l (%sp)+,%a0
@@ -1704,6 +1718,192 @@ NBLIT:	move.w NS_STR,%d6		| bytes per row; NS_PW is the width in pixels
 	addq.l #2,%a1
 	dbra %d7,3b
 9:	rts
+| ---- the same in rectangles (bands.py): solid ones are copied, one pass a plane; only the rest needs cutting out.
+| NS_BL -> how many; first line, lines, first pixel, pixels, solid, kinds of plane (0 mixed, 1 all clear, 2 all set). Never upside down
+NBANDS:	movem.l %d0-%d7/%a0-%a5,-(%sp)
+	move.w NS_B,%d6
+	move.w %d6,%d7
+	sub.w NS_H,%d7
+	addq.w #1,%d7			| top line
+	move.w NS_C,%d5
+	cmp.w %d5,%d6
+	bge.s 1f
+	move.w %d6,%d5
+1:	addq.w #1,%d5			| line below the last one that may be drawn
+	| what has to be wiped next time: the lot
+	move.w NS_X,%d0
+	move.w %d0,%d1
+	add.w NS_PW,%d1
+	tst.w %d0
+	bpl.s 1f
+	moveq #0,%d0
+1:	cmp.w #320,%d1
+	ble.s 1f
+	move.w #320,%d1
+1:	cmp.w %d0,%d1
+	jble 99f
+	subq.w #1,%d1
+	lsr.w #4,%d0
+	lsr.w #4,%d1
+	sub.w %d0,%d1
+	addq.w #1,%d1
+	move.w %d7,%d2
+	bpl.s 1f
+	moveq #0,%d2
+1:	move.w %d5,%d3
+	sub.w %d2,%d3
+	jble 99f
+	jbsr NRECT
+	move.w NS_X,%d4
+	moveq #15,%d6
+	and.w %d4,%d6			| shift
+	movea.l NS_BL,%a3
+	lea B_SRC.w,%a4			| (first of the registers used for every pass)
+	move.w #-1,B_EM2.w
+	move.w #10,B_SXI.w
+	move.w #8,B_DXI.w
+	move.w (%a3)+,NCNT
+	jbra 90f
+10:	move.w (%a3)+,%d0		| lines d1 to d1+d2-1, starting with row d0
+	move.w (%a3)+,%d2
+	move.w %d0,%d1
+	add.w %d7,%d1
+	bpl.s 1f
+	add.w %d1,%d2
+	sub.w %d1,%d0
+	moveq #0,%d1
+1:	move.w %d5,%d3
+	sub.w %d1,%d3
+	cmp.w %d3,%d2
+	ble.s 1f
+	move.w %d3,%d2
+1:	tst.w %d2
+	jble 88f
+	movea.l NS_P,%a0
+	mulu NS_STR,%d0
+	adda.l %d0,%a0
+	movea.l NSCR,%a1
+	mulu #160,%d1
+	adda.l %d1,%a1
+	move.w (%a3)+,%d0		| pixels d0 to d0+d3-1, on the screen from d1
+	move.w (%a3)+,%d3
+	move.w %d0,%d1
+	add.w %d4,%d1
+	bpl.s 1f
+	add.w %d1,%d3
+	sub.w %d1,%d0
+	moveq #0,%d1
+1:	add.w %d1,%d3
+	cmp.w #320,%d3
+	ble.s 1f
+	move.w #320,%d3
+1:	subq.w #1,%d3			| last one on the screen
+	cmp.w %d1,%d3
+	jblt 87f
+	move.w %d0,-(%sp)
+	and.w #15,%d0
+	add.w %d6,%d0
+	lsr.w #4,%d0			| 1: starts in the middle of a source word
+	move.w %d0,%a2
+	move.w (%sp)+,%d0
+	lsr.w #4,%d0
+	mulu #10,%d0
+	adda.w %d0,%a0
+	moveq #15,%d0			| masks
+	and.w %d1,%d0
+	add.w %d0,%d0
+	lea NLM,%a5
+	move.w (%a5,%d0.w),%d0
+	swap %d2			| (lines kept in the upper half)
+	move.w #15,%d2
+	and.w %d3,%d2
+	add.w %d2,%d2
+	lea NRM,%a5
+	move.w (%a5,%d2.w),%d2
+	move.w %d2,B_EM3.w
+	lsr.w #4,%d1
+	lsr.w #4,%d3
+	sub.w %d1,%d3			| words - 1
+	bne.s 1f
+	and.w %d2,%d0
+1:	move.w %d0,B_EM1.w
+	lsl.w #3,%d1
+	adda.w %d1,%a1
+	move.w %d3,%d1
+	lsl.w #3,%d1
+	neg.w %d1
+	add.w #160,%d1
+	move.w %d1,B_DYI.w
+	move.w %d3,%d1
+	add.w %a2,%d1
+	mulu #10,%d1
+	neg.w %d1
+	add.w NS_STR,%d1
+	move.w %d1,B_SYI.w
+	move.w %a2,%d0
+	ror.b #1,%d0
+	or.b %d6,%d0
+	move.b %d0,B_SKW.w
+	addq.w #1,%d3
+	swap %d3
+	swap %d2
+	move.w %d2,%d3			| words, lines
+	move.w (%a3)+,%d0
+	jbeq 50f
+	| ---- solid
+	move.w (%a3)+,%d1
+	addq.l #2,%a0
+	moveq #3,%d2
+20:	moveq #3,%d0
+	and.w %d1,%d0
+	lsr.w #2,%d1
+	add.w %d0,%d0
+	move.l %a0,(%a4)
+	move.l %a1,B_DST.w
+	move.l %d3,B_XC.w
+	move.w 30f(%pc,%d0.w),B_HOP.w
+	BGO
+	addq.l #2,%a0
+	addq.l #2,%a1
+	dbra %d2,20b
+	jbra 90f
+30:	.dc.w 0x0203,0x0000,0x000f
+	| ---- to be cut out
+50:	move.w (%a3)+,%d1
+	lea 2(%a0),%a2
+	moveq #3,%d2
+51:	moveq #3,%d0
+	and.w %d1,%d0
+	lsr.w #2,%d1
+	move.l %a0,(%a4)
+	move.l %a1,B_DST.w
+	move.l %d3,B_XC.w
+	cmp.w #2,%d0
+	bne.s 52f
+	move.w #0x020d,B_HOP.w		| screen OR shape
+	BGO
+	bra.s 53f
+52:	move.w #0x0201,B_HOP.w		| screen AND mask
+	BGO
+	tst.w %d0
+	bne.s 53f
+	btst %d2,NS_PL
+	beq.s 53f
+	move.l %a2,(%a4)
+	move.l %a1,B_DST.w
+	move.l %d3,B_XC.w
+	move.w #0x0207,B_HOP.w		| screen OR colour
+	BGO
+53:	addq.l #2,%a2
+	addq.l #2,%a1
+	dbra %d2,51b
+	jbra 90f
+88:	addq.l #4,%a3
+87:	addq.l #4,%a3
+90:	subq.w #1,NCNT
+	jbpl 10b
+99:	movem.l (%sp)+,%d0-%d7/%a0-%a5
+	rts
 | hook 276c. HL -> height, B column, C bytes skipped, E bytes per row, A' visible bytes, IY segment
 NOBJ:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	movea.l %d3,%a0
@@ -1784,31 +1984,34 @@ NOBJ:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	st TDONE
 	move.b %d7,NS_M
 	sub.w TEXTN,%d3			| last line above it
-4:	move.w NS_B,%d0
+	| from a tall sprite made of as many of them as go into TALL lines; cut off at the top
+	move.w NS_H,%d1
+	move.w %d1,NS_T
+	moveq #TALL,%d0
+	divu %d1,%d0
+	bne.s 4f
+	moveq #1,%d0
+4:	mulu %d0,%d1			| its height
+5:	move.w NS_B,%d0
 	sub.w %d3,%d0			| rows still to do
-	jble 9f
-	cmp.w NS_H,%d0
-	jbge 5f
-	move.w %d3,-(%sp)
-	jbsr NPART
-	move.w (%sp)+,%d3
-	jbra 9f
-5:	move.w %d3,-(%sp)
+	jble 5f
+	move.w %d1,NS_H
+	cmp.w %d1,%d0
+	ble.s 55f
+	move.w %d1,%d0
+55:	move.w %d0,NS_R
+	movem.w %d0-%d1/%d3,-(%sp)
 	jbsr NSPR
-	move.w (%sp)+,%d3
-	move.w NS_H,%d0
+	movem.w (%sp)+,%d0-%d1/%d3
 	sub.w %d0,NS_B
-	jbra 4b
+	jbra 5b
+5:	clr.w NS_T
+	clr.w NS_R
+	jbra 9f
 6:	or.b #0x80,%d7
 7:	move.b %d7,NS_M
 	jbsr NSPR
 9:	movem.l (%sp)+,%d0-%d7/%a0-%a5
-	rts
-| only the lowest d0 rows of the piece
-NPART:	move.w NS_H,-(%sp)
-	move.w %d0,NS_H
-	jbsr NSPR
-	move.w (%sp)+,NS_H
 	rts
 | hook 2860: fixed sprite. NS_* already set by the hook except position: d0 = x (game), d1 = playfield line of the lowest row
 NFIX:	movem.l %d0-%d7/%a0-%a5,-(%sp)
@@ -1837,6 +2040,8 @@ NFIX:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	move.w (%a0)+,%d1
 	jbmi 3f				| only moved
 	lsl.w #2,%d1
+	lea CARBL,%a0
+	move.l (%a0,%d1.w),NS_BL
 	lea CARP,%a0
 	movea.l (%a0,%d1.w),%a0
 	move.w (%a0)+,%d0
@@ -1850,7 +2055,7 @@ NFIX:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	move.b %d0,NS_PL
 	move.l %a0,NS_P
 	clr.b NS_M
-	jbsr NBLIT
+	jbsr NBANDS
 	jbra 4f
 3:	jbsr NSPR
 4:	movem.l (%sp)+,%d0-%d7/%a0-%a5
@@ -1925,6 +2130,106 @@ NHF:	movem.l %d0-%d3/%d5-%d7/%a0-%a1,-(%sp)
 	and.l %d0,(%a1)
 	or.l %d4,(%a1)+
 	rts
+| d4 lines of it, d2 the lowest: by the blitter if there is more than one. all kept
+NHR:	cmp.w #1,%d4
+	bgt.s 1f
+	jbeq NHF1
+	rts
+1:	movem.l %d0-%d7/%a0-%a2,-(%sp)
+	tst.w %d2			| nothing off the screen
+	jbmi 9f
+	move.w %d2,%d5
+	sub.w %d4,%d5
+	addq.w #1,%d5			| topmost
+	bpl.s 1f
+	moveq #0,%d5
+1:	move.w #199,%d6
+	cmp.w %d6,%d2
+	bgt.s 1f
+	move.w %d2,%d6
+1:	sub.w %d5,%d6
+	addq.w #1,%d6			| lines
+	jble 9f
+	tst.w %d0
+	bpl.s 1f
+	moveq #0,%d0
+1:	cmp.w #320,%d1
+	ble.s 1f
+	move.w #320,%d1
+1:	subq.w #1,%d1
+	cmp.w %d0,%d1
+	jblt 9f
+	and.w #255,%d3
+	lsl.w #2,%d3
+	lea NTB,%a0
+	move.l (%a0,%d3.w),%d3		| a nibble for each half of each plane: 4 pixels
+	movea.l NSCR,%a1
+	mulu #160,%d5
+	adda.l %d5,%a1
+	moveq #15,%d2
+	and.w %d0,%d2
+	add.w %d2,%d2
+	lea NLM(%pc),%a0
+	move.w (%a0,%d2.w),%d2
+	moveq #15,%d5
+	and.w %d1,%d5
+	add.w %d5,%d5
+	move.w 32(%a0,%d5.w),%d5
+	move.w #-1,B_EM2.w
+	move.w %d5,B_EM3.w
+	lsr.w #4,%d0
+	lsr.w #4,%d1
+	sub.w %d0,%d1
+	bne.s 1f
+	and.w %d5,%d2
+1:	move.w %d2,B_EM1.w
+	lsl.w #3,%d0
+	adda.w %d0,%a1
+	move.w %d1,%d0
+	lsl.w #3,%d0
+	neg.w %d0
+	add.w #160,%d0
+	move.w %d0,B_DYI.w
+	move.w #8,B_DXI.w
+	clr.b B_SKW.w
+	addq.w #1,%d1
+	swap %d1
+	move.w %d6,%d1			| words, lines
+	moveq #3,%d7
+2:	rol.l #8,%d3			| this plane
+	moveq #15,%d0
+	and.b %d3,%d0
+	bne.s 3f
+	clr.w B_HOP.w
+	bra.s 5f
+3:	cmp.b #15,%d0
+	bne.s 4f
+	move.w %d0,B_HOP.w
+	bra.s 5f
+4:	move.b %d0,%d2			| a pattern
+	lsl.b #4,%d2
+	or.b %d2,%d0
+	move.b %d0,(%a6)
+	move.b %d0,1(%a6)
+	move.w (%a6),%d0
+	swap %d0
+	move.w (%a6),%d0
+	lea 0xffff8a00.w,%a2
+	.rept 8
+	move.l %d0,(%a2)+
+	.endr
+	move.w #0x0103,B_HOP.w
+5:	move.l %a1,B_DST.w
+	move.l %d1,B_XC.w
+	BGO
+	addq.l #2,%a1
+	dbra %d7,2b
+9:	movem.l (%sp)+,%d0-%d7/%a0-%a2
+	rts
+NHF1:	move.w %d4,-(%sp)
+	jbsr NHF
+	move.w (%sp)+,%d4
+	rts
 | gantry bar (hook 2508)
 NBAR:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	movea.l %d3,%a0
@@ -1969,13 +2274,20 @@ NBAR:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	move.w %d5,%d3
 	jbsr NRPX
 	movem.l (%sp)+,%d0-%d3
-	subq.w #1,%d5
 2:	move.b (%a4)+,%d3
-	tst.w %d2
+	moveq #0,%d4			| how many lines of this colour
+3:	addq.w #1,%d4
+	subq.w #1,%d5
+	beq.s 4f
+	cmp.b (%a4)+,%d3
+	beq.s 3b
+	subq.l #1,%a4
+4:	tst.w %d2
 	jbmi 9f
-	jbsr NHF
-	subq.w #1,%d2
-	dbra %d5,2b
+	jbsr NHR
+	sub.w %d4,%d2
+	tst.w %d5
+	jbne 2b
 9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
 	rts
 | remember a rectangle given in pixels: d0..d1, line d2, d3 lines. changed
@@ -2049,19 +2361,29 @@ NTUN:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	movem.l (%sp)+,%d2
 	moveq #0,%d5
 	move.b 0x4619-0x8000(%a5),%d3
-2:	cmp.w %d7,%d5
-	jbge 3f
+	move.w %d7,%d4			| side walls: up to line d7, but not off the screen
+	jbsr 7f
+	jble 3f
 	moveq #0,%d0
 	move.w a_L,%d1
-	jbsr NHF
+	jbsr NHR
 	move.w a_R,%d0
 	move.w #320,%d1
-	jbsr NHF
-	jbra 5f
+	jbsr NHR
+	add.w %d4,%d5
+	sub.w %d4,%d2
+	jbmi 9f
+3:	move.w %d6,%d4			| lintel: up to d6
+	sub.w %d5,%d4
+	jbsr 7f
+	jble 3f
+	moveq #0,%d0
+	move.w #320,%d1
+	jbsr NHR
+	sub.w %d4,%d2
+	jbmi 9f
 3:	moveq #0,%d0
 	move.w #320,%d1
-	cmp.w %d6,%d5
-	jblt 4f
 	move.w a_S,%d3
 	jbmi 9f
 	| the rest in one go
@@ -2079,11 +2401,13 @@ NTUN:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	moveq #15,%d5
 	jbsr NFILL
 	jbra 9f
-4:	jbsr NHF
-5:	addq.w #1,%d5
-	subq.w #1,%d2
-	jbpl 2b
 9:	movem.l (%sp)+,%d0-%d7/%a0-%a4
+	rts
+7:	cmp.w %d2,%d4			| d4 = min(d4, d2 + 1)
+	ble.s 71f
+	move.w %d2,%d4
+	addq.w #1,%d4
+71:	tst.w %d4
 	rts
 | damage meter (hook 14f9): 16 x 85 pixels, 20 cells, one for each hit it takes, filling from the bottom. The cells are
 | all in colour 11, which NDIM's part of the list builder sets to green, orange or red
@@ -2659,9 +2983,13 @@ NBIG2:	moveq #0,%d0			| perspective size, as the game works it out
 	move.b %d0,NS_PL
 	move.l %a0,NS_P
 	clr.b NS_M
+	move.w NS_STR,%d0		| the rectangles come after the pixels
+	mulu NS_H,%d0
+	adda.l %d0,%a0
+	move.l %a0,NS_BL
 	neg.w %d6
 	jbsr NGRND
-	jbra NBLIT
+	jbra NBANDS
 | where something stands: a3 = segment, d6 = lines below the segment's own (nearer to us), or above it if negative.
 | -> NS_B = line of its lowest row, NS_C = last line that may be drawn. Only a crest (0x35(a3) above (a3)) hides anything
 NGRND:	movem.l %d0-%d1,-(%sp)

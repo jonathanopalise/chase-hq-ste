@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Turns art/sheet.png into STE sprites and a palette per stage: writes st/art.s and art/preview.png.
 Colours 0-11 are chosen per stage; 12-15 belong to the road and are changed by Timer B."""
+import bands
 import sys,os
 sys.path.insert(0,'art')
 import numpy as np
@@ -289,5 +290,5 @@ def pack(q):
             r=pad[y,g*16:g*16+16];v.append(int(bit[r<0].sum()))
             for p in range(4):
                 b=int(bit[(r>=0)&((r>>p&1)>0)].sum());v.append(b);pl|=(b>0)<<(3-p)
-    v[2]=pl;return v,hash(tuple(v))
+    v[2]=pl;v+=bands.table(bands.bands(q)[0]);return v,hash(tuple(v))
 if __name__=='__main__':main()

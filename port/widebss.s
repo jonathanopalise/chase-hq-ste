@@ -84,6 +84,12 @@ NBUF:	.space 4
 NRL:	.space 4
 NHP:	.space 4
 NS_P:	.space 4
+NS_BL:	.space 4
+NS_TS:	.space 4
+NS_TC:	.space 2
+NS_T:	.space 2
+NS_R:	.space 2
+NS_PAD:	.space 2
 NBNEW:	.space 4
 NBPEND:	.space 4
 NBCUR:	.space 4
