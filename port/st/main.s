@@ -83,6 +83,7 @@ ISSTE:
 	move.l 0x68.w,(%a0)+
 	move.l 0x120.w,(%a0)+
 	move.l 0x8c.w,(%a0)+
+	move.l 0x90.w,(%a0)+
 	move.b 0xfffffa07.w,(%a0)+
 	move.b 0xfffffa09.w,(%a0)+
 	move.b 0xfffffa13.w,(%a0)+
@@ -194,6 +195,7 @@ ISSTE:
 	move.l #HBLR,0x68.w
 	move.l #TIMB,0x120.w
 	move.l #TRAP3,0x8c.w
+	move.l #RLBL1,0x90.w
 	clr.b 0xffff8901.w
 	bsr YMINIT
 	lea LMC(%pc),%a0		| STE volume / tone / mixer chip
@@ -556,6 +558,7 @@ EXIT:	move.w #0x2700,%sr
 	clr.b 0xfffffa1b.w
 	move.l (%a0)+,0x120.w
 	move.l (%a0)+,0x8c.w
+	move.l (%a0)+,0x90.w
 	move.b (%a0)+,0xfffffa07.w
 	move.b (%a0)+,0xfffffa09.w
 	move.b (%a0)+,0xfffffa13.w

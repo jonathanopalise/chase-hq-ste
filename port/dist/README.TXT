@@ -1,7 +1,7 @@
 CHASE H.Q. - Amstrad CPC version, recompiled for the Atari STE
 ==============================================================
 
-Needs:  Atari STE, 1 MB RAM (765K free), colour/TV display (50 Hz).
+Needs:  Atari STE, 1 MB RAM (805K free), colour/TV display (50 Hz).
         With 2 MB or more the radio messages are spoken.
 
 Running it
@@ -39,7 +39,7 @@ Differences from the CPC
   - The sky is a gradient, and the colours of sky, ground and road change
     during the first minute of each stage.
   - There is no speed limiter. Game speed follows the frame rate, which
-    averages about 9 to 11 frames a second depending on the stage.
+    averages about 10 to 12 frames a second depending on the stage.
   - All levels are in memory, so there is no loading between stages.
   - Crash and turbo effects play as DMA samples in the background; on the
     CPC the game froze while they played. The CPC's own speech is gone.

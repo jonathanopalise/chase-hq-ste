@@ -95,6 +95,7 @@ NPAT:	.space 8
 NDRV:	.space 2
 NCLR:	.space 2
 NYMIN:	.space 2
+NCLRY:	.space 2
 NY:	.space 2
 NCNT:	.space 2
 NBGOK:	.space 2
@@ -167,6 +168,8 @@ NHG:	.space 288
 NBG:	.space 48*552+16
 NHASH:	.space 12288
 SBT:	.space 2048
+RLT:	.space 280*32
+RLB:	.space 31524
 NHEAP:	.space 12000
 NHEND:
 .endif

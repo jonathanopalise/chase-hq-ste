@@ -36,6 +36,7 @@ NINIT:	lea NVARS,%a0
 	move.w #(NVEND-NVARS)/4-1,%d0
 1:	clr.l (%a0)+
 	dbra %d0,1b
+	jbsr NMKRL
 	moveq #1,%d0
 	| ---- a stage's own colours: d0.b = 1..5 (anything else: keep the current ones)
 NSTAGE:	movem.l %d0-%d5/%a0-%a3,-(%sp)
@@ -289,6 +290,8 @@ NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	jbge 1f
 	move.w #SKL,%d2
 1:	move.w %d2,NCLR
+	move.w %d2,NCLRY
+	sub.w #SKYL,NCLRY
 	move.w #200,%d3
 	sub.w %d2,%d3
 	moveq #0,%d0
@@ -297,6 +300,7 @@ NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	moveq #3,%d5
 	jbsr NFILL
 	move.w #128,NYMIN
+	move.l #RLBL1,0x90.w
 	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 | changed text groups: written with sky behind them. a4 = buffer record
@@ -363,36 +367,252 @@ NHNEW:	movem.l %d0-%d2/%d4-%d6/%a0-%a5,-(%sp)
 	moveq #11,%d5
 89:
 	.endm
+| ---------------------------------------------------------------- ready-made road lines
+| For every width from RLMIN to RLMAX pixels: surface (plane 0), then kerbs (plane 1) with no lane markings and with 1, 2 and 3 of
+| them at equal distances. Each row begins with an empty word and ends with one that is the next row's first: the blitter's shift
+| needs them. RLT, 32 bytes a width: address of the surface's empty word, from the last word of the surface to the empty one of the
+| kerbs with 0..3 markings, place of the first marking for 1, 2, 3, words on the screen, from the last of them to the kerbs' first,
+| last left edge (without its lowest 4 bits) at which all of it is on the screen
+RLMIN = 17
+RLMAX = 296
+NMKRL:	movem.l %d0-%d7/%a0-%a6,-(%sp)
+	lea RLB,%a2
+	clr.w (%a2)
+	lea RLT,%a3
+	move.w #RLMIN,%d7
+1:	move.l %a2,(%a3)
+	move.w %d7,%d6
+	add.w #15,%d6
+	lsr.w #4,%d6			| words
+	move.w %d6,%d0
+	addq.w #1,%d0
+	move.w %d0,18(%a3)
+	move.w %d0,%d1
+	add.w %d1,%d1
+	lea (%a2,%d1.w),%a5		| last word of the surface
+	lsl.w #2,%d1
+	neg.w %d1
+	add.w #10,%d1
+	move.w %d1,20(%a3)
+	lsl.w #4,%d0
+	neg.w %d0
+	add.w #320,%d0
+	move.w %d0,22(%a3)
+	addq.l #4,%a3
+	moveq #-1,%d3			| markings; -1: the surface's turn
+2:	movem.l %d3/%a2-%a3,-(%sp)
+	lea SCRBUF,%a4
+	movea.l %a4,%a0
+	moveq #41,%d0
+3:	clr.l (%a0)+
+	dbra %d0,3b
+	moveq #0,%d0
+	move.w %d7,%d4
+	KERBW
+	jbsr NSURF
+	move.w 2(%sp),%d3
+	jble 6f
+	move.w %d3,%d5			| thickness
+	lsl.w #2,%d5
+	lea RLTH-4(%pc),%a0
+	moveq #1,%d2
+	cmp.w (%a0,%d5.w),%d7
+	bcs.s 4f
+	addq.w #1,%d2
+	cmp.w 2(%a0,%d5.w),%d7
+	bcs.s 4f
+	addq.w #1,%d2
+4:	lsl.w #2,%d2
+	lea NKM(%pc),%a0
+	move.l (%a0,%d2.w),%d5
+	move.w %d3,%d1			| marking number
+5:	move.w %d7,%d0
+	mulu %d1,%d0
+	move.w %d3,%d2
+	addq.w #1,%d2
+	divu %d2,%d0			| its place
+	move.w %d0,%d2
+	and.w #15,%d2
+	move.l %d5,%d4
+	lsr.l %d2,%d4
+	lsr.w #4,%d0
+	lsl.w #3,%d0
+	or.w %d4,10(%a4,%d0.w)
+	swap %d4
+	or.w %d4,2(%a4,%d0.w)
+	subq.w #1,%d1
+	bne.s 5b
+6:	movem.l (%sp)+,%d3/%a2-%a3
+	movea.l %a4,%a0
+	tst.w %d3
+	bmi.s 7f
+	move.l %a2,%d0
+	sub.l %a5,%d0
+	move.w %d0,(%a3)+
+	addq.l #2,%a0
+7:	addq.l #2,%a2
+	move.w %d6,%d0
+	subq.w #1,%d0
+8:	move.w (%a0),(%a2)+
+	addq.l #8,%a0
+	dbra %d0,8b
+	clr.w (%a2)
+	addq.w #1,%d3
+	cmp.w #4,%d3
+	jbne 2b
+	moveq #1,%d3
+9:	moveq #0,%d0
+	move.w %d7,%d0
+	move.w %d3,%d1
+	addq.w #1,%d1
+	divu %d1,%d0
+	move.w %d0,(%a3)+
+	addq.w #1,%d3
+	cmp.w #4,%d3
+	bne.s 9b
+	lea 32-18(%a3),%a3
+	addq.w #1,%d7
+	cmp.w #RLMAX+1,%d7
+	jbne 1b
+	lea SCRBUF,%a0			| (was used for drawing)
+	moveq #41,%d0
+1:	clr.l (%a0)+
+	dbra %d0,1b
+	movem.l (%sp)+,%d0-%d7/%a0-%a6
+	rts
+RLTH:	.dc.w 48,98, 74,147, 100,196	| widths from which markings are 2 and 3 pixels thick
 NLADR:	move.w NY,%d0			| screen address of line NY -> a4
 	add.w #SKYL,%d0
 	mulu #160,%d0
 	movea.l NSCR,%a4
 	adda.l %d0,%a4
 	rts
+| one ready-made line to the screen (trap #4: the blitter is for the supervisor only): a0 = its entry in RLT, a4 = screen line,
+| d0 = left edge on the screen, d5 = 2 x lane markings. d0,d4 used
+RLBL1:	moveq #-1,%d4			| the first of a picture: what is the same for all
+	move.l %d4,B_EM1.w
+	move.w %d4,B_EM3.w
+	move.w #2,B_SXI.w
+	move.w #8,B_DXI.w
+	move.w #0x0203,B_HOP.w
+	move.l #RLBLT,0x90.w
+RLBLT:	moveq #15,%d4
+	and.w %d0,%d4
+	sub.w %d4,%d0
+	bmi.s 1f			| cut off on the left
+	cmp.w 22(%a0),%d0
+	bgt.s 1f			| on the right
+	lsr.w #1,%d0
+	ext.l %d0
+	add.l %a4,%d0
+	move.l %d0,B_DST.w
+	move.l (%a0),B_SRC.w
+	move.w 4(%a0,%d5.w),B_SYI.w
+	move.w 18(%a0),B_XC.w
+	move.w 20(%a0),B_DYI.w
+	move.w #2,B_YC.w
+	or.w #0xc080,%d4		| go, without sharing the bus; shift; one word more to read at the start
+	move.w %d4,B_CTL.w
+	rte
+1:	movem.l %d1-%d3/%a1,-(%sp)
+	or.w #0xc080,%d4
+	asr.w #4,%d0			| word column
+	movea.l (%a0),%a1
+	move.w 18(%a0),%d1		| words
+	move.w 4(%a0,%d5.w),%d2		| from the end of the surface to the kerbs
+	add.w %d1,%d2
+	add.w %d1,%d2
+	tst.w %d0
+	bpl.s 2f
+	add.w %d0,%d1
+	ble.s 9f
+	add.w %d0,%d0
+	suba.w %d0,%a1
+	moveq #0,%d0
+2:	moveq #20,%d3
+	sub.w %d0,%d3
+	ble.s 9f
+	cmp.w %d3,%d1
+	ble.s 3f
+	move.w %d3,%d1
+3:	lsl.w #3,%d0
+	ext.l %d0
+	add.l %a4,%d0
+	move.l %a1,B_SRC.w
+	move.l %d0,B_DST.w
+	move.w %d1,B_XC.w
+	move.w #2,B_YC.w
+	add.w %d1,%d1
+	sub.w %d1,%d2
+	move.w %d2,B_SYI.w
+	add.w %d1,%d1
+	add.w %d1,%d1
+	moveq #10,%d0
+	sub.w %d1,%d0
+	move.w %d0,B_DYI.w
+	move.w %d4,B_CTL.w
+9:	movem.l (%sp)+,%d1-%d3/%a1
+	rte
+| next line of the road, from the bottom up: a4 = its screen address, moved up. d0,d4,d5,a0 used
 NLINE:	move.w NY,%d5
 	cmp.w #128,%d5
-	bcs.s 8f
-	lea -160(%a4),%a4
-	rts
-8:
+	jbcc 9f
 	cmp.w NYMIN,%d5
 	bcc.s 1f
 	move.w %d5,NYMIN
-1:	movem.l %d1-%d3/%a1,-(%sp)
-	lea NKEY,%a0			| colours of this line
-	move.w %d5,%d0
-	lsl.w #2,%d0
-	adda.w %d0,%a0
-	move.b %d6,(%a0)+
-	move.b %d7,(%a0)+
-	movea.l 16(%a6),%a1
-	move.b 2(%a1),(%a0)
-	move.w %d5,%d0
-	add.w #SKYL,%d0
-	cmp.w NCLR,%d0
+1:	cmp.w NCLRY,%d5
 	bcc.s 1f
 	jbsr NCLRL
-1:	move.w (%a2),%d0
+1:	movea.l 16(%a6),%a0
+	move.b 2(%a0),%d4
+	lea NKEY,%a0			| colours of this line
+	add.w %d5,%d5
+	add.w %d5,%d5
+	adda.w %d5,%a0
+	move.b %d6,(%a0)+
+	move.b %d7,(%a0)+
+	move.b %d4,(%a0)
+	| a ready-made line (NMKRL) for this width
+	move.w (%a2),%d0
+	rol.w #8,%d0			| left edge
+	move.w (%a3),%d5
+	rol.w #8,%d5
+	sub.w %d0,%d5			| width
+	sub.w #RLMIN,%d5
+	cmp.w #RLMAX-RLMIN+1,%d5
+	jbcc 10f			| none that wide (also when negative)
+	lsl.w #5,%d5
+	lea RLT,%a0
+	adda.w %d5,%a0
+	move.w 24(%a6),%d5		| markings
+	beq.s 3f
+	cmp.w #3,%d5
+	jbhi 10f
+	add.w %d5,%d5
+	move.w 256(%a2),%d4		| where they should be? They are not when lanes come and go
+	rol.w #8,%d4
+	sub.w %d0,%d4
+	sub.w 10(%a0,%d5.w),%d4
+	addq.w #2,%d4
+	cmp.w #4,%d4
+	jbhi 10f
+	cmp.w #2*2,%d5
+	bne.s 3f
+	move.w 512(%a2),%d4		| two: the second as well (twice as far in)
+	rol.w #8,%d4
+	sub.w %d0,%d4
+	sub.w 14(%a0),%d4
+	sub.w 14(%a0),%d4
+	addq.w #2,%d4
+	cmp.w #5,%d4
+	jbhi 10f
+3:	add.w #32,%d0
+	trap #4
+9:	lea -160(%a4),%a4
+	rts
+10:	| other widths, lanes on the move: drawn by the CPU
+	movem.l %d1-%d3/%a1,-(%sp)
+	move.w (%a2),%d0
 	rol.w #8,%d0
 	add.w #32,%d0
 	move.w (%a3),%d4
