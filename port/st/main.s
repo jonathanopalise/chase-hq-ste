@@ -259,8 +259,7 @@ VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 3:	clr.b PTRY
 	clr.l PEND
 	jbsr NVBL
-1:	st VTOP				| above the picture (until the first Timer B)
-	jbsr NVBT
+1:	jbsr NVBT
 	tst.b YMD
 	beq.s 2f
 	clr.b YMD
@@ -330,8 +329,12 @@ FLIPNOW: bsr VIDCNT
 1:	sub.l %d2,%d1			| how far into the screen on display
 	bcs.s 9f
 	bne.s 2f
-	tst.b VTOP			| at its start: fine once the VBL has been and gone
-	beq.s 9f
+	move.l NBCUR,%d2		| at its start: fine from the VBL to the first Timer B
+	beq.s 2f
+	lea 28.w,%a0
+	adda.l %d2,%a0
+	cmpa.l TIMB+4,%a0
+	bne.s 9f
 2:	cmp.l #32000,%d1
 	bcc.s 9f
 	bsr SETSCR

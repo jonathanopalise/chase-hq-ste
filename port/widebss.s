@@ -76,8 +76,6 @@ NS_PL:	.space 2
 NFND:	.space 2
 NFTG:	.space 2
 PTRY:	.space 2
-NBR:	.space 2
-VTOP:	.space 2
 NS_MA:	.space 4
 NS_OR:	.space 4
 NSCR:	.space 4
@@ -88,7 +86,11 @@ NS_P:	.space 4
 NBNEW:	.space 4
 NBPEND:	.space 4
 NBCUR:	.space 4
-NBPTR:	.space 4
+NLEND:	.space 4
+NLTOP:	.space 8
+NLBLU:	.space 2
+NLMET:	.space 2
+NLMT0:	.space 2
 NPAT:	.space 8
 NDRV:	.space 2
 NCLR:	.space 2
@@ -122,10 +124,8 @@ a_S:	.space 2
 NPALP:	.space 26
 NHPAL:	.space 8
 NRED:	.space 2
-NRDN:	.space 2
 NTPM:	.space 2
 NTPH:	.space 8
-NBLU:	.space 2
 NTOP:	.space 2
 NSKV:	.space 2
 NFDUP:	.space 2
@@ -140,7 +140,6 @@ CARBYTES = 2
 CARP:	.space 4*CARN
 CARBUF:	.space CARBYTES
 NHZN:	.space 2
-NSKE:	.space 2
 LTTL:	.space 2
 LCLK:	.space 2
 LSTP:	.space 2
@@ -158,8 +157,8 @@ NBUF1:	.space 8+2+NRMAX*4+2
 	.balign 4
 NVEND:
 NKEY:	.space 512
-NBND0:	.space 1540
-NBND1:	.space 1540
+NBND0:	.space 2100
+NBND1:	.space 2100
 NTB:	.space 1024
 NTM:	.space 256
 NHM:	.space 2880

@@ -1737,35 +1737,41 @@ NEND:	| read-outs over anything that was touched
 	movea.l (%sp)+,%a4
 	jbra 4b
 8:	lea ST,%a6
-	| Timer B's list. An entry is: lines since the last one, then either $8000+colour (sky band, colour 5) or the
-	| four ground colours; there the last one has bit 15 set when colour 5 has to go back from sky to blue, and the one
-| before it when colour 11 changes from the damage meter's to the red of the bottom line
-HREDY = 160
-| a sky band's second word has bit 15 set when 12 to 14 change with it, from the read-outs' to the backdrop's own colours
-HSPLY = 48
+	| Timer B's list: two empty entries, then one for each line where anything changes, with ALL the colours that ever
+	| change on the way down: a word for the timer, then 12, 13, 14, 15, 5, 11. That way the interrupt has nothing to
+	| decide. The timer wants to know a count one interrupt before it starts, so an entry's count is the distance between
+	| the next two; the first two distances are in the empty entries
 	movea.l 0x34(%sp),%a5
 	jbsr LTICK
+	movea.l NPALC,%a0
+	move.w 10(%a0),NLBLU		| colour 5 below the horizon
+	lea ADMG,%a0			| damage meter: green, orange from 7 hits, red from 14
+	cmp.b #7,0x1768-0x8000(%a5)
+	jbcs 1f
+	addq.l #2,%a0
+	cmp.b #14,0x1768-0x8000(%a5)
+	jbcs 1f
+	addq.l #2,%a0
+1:	move.w (%a0),NLMET
+	move.w (%a0),NLMT0
+	move.l NHUDC(%pc),NLTOP		| 12 to 15: the read-outs' at first
+	move.l NHUDC+4(%pc),NLTOP+4
 	lea NBND0,%a0
 	tst.w CUR
 	jbeq 1f
 	lea NBND1,%a0
 1:	move.l %a0,NBNEW
+	lea 28(%a0),%a0
 	moveq #0,%d6			| line of the last change
 	move.w NYMIN,%d0
 	add.w #SKYL,%d0			| first line of the ground
 	clr.b NBGS
 	movea.l NBUF,%a4
-	move.w #0xfff,NSKE
-	clr.b NRED+1
 	cmp.b #5,1(%a4)
 	jbne 1f
 	st NSKV
 1:	tst.b NSKV
-	jbne 1f
-	st NBGS
-	jbra 4f				| no sky: in a tunnel
-1:
-	move.w #0x8fff,NSKE
+	jbeq 5f				| no sky: in a tunnel
 	lea LSTE,%a1
 	move.w (%a1)+,%d3		| colour so far
 	move.w NHZN,%d1
@@ -1785,17 +1791,11 @@ HSPLY = 48
 	jbsr NBGSP			| the backdrop's own colours come first
 21:	move.w %d4,%d3
 	move.w %d1,%d5
-	sub.w %d6,%d5
-	move.w %d1,%d6
-	move.w %d5,(%a0)+
-	or.w #0x8000,%d4
-	move.w %d4,(%a0)+
-	clr.w (%a0)+
-	addq.l #4,%a0
+	jbsr NLSKY
 3:	addq.w #4,%d1
 	dbra %d2,2b
 4:	jbsr NBGSP
-	| the ground: three bytes a line, by the CPC's patterns
+5:	| the ground: three bytes a line, by the CPC's patterns
 	lea NKEY,%a1
 	move.w NYMIN,%d1
 	lsl.w #2,%d1
@@ -1804,15 +1804,36 @@ HSPLY = 48
 	movea.l LGGC,%a3
 	movea.l LGRC,%a4
 	lea LSTE+34,%a5
-	moveq #0,%d7			| last colours, none
-	moveq #0,%d4
-	moveq #0,%d5
-2:	cmp.w #200,%d0
-	jbcc 6f
+	suba.l %a6,%a6			| a6 and d4: two patterns known to mean the colours so far (they mostly take turns)
+	subq.l #1,%a6			| none: something changes in any case
+	move.l %a6,%d4
+	move.w #HREDY-1,%d7
+	sub.w %d0,%d7
+	jbpl 2f
+11:	move.w NHUDC+2(%pc),NLMET	| below the damage meter colour 11 is red
+	move.w #199,%d7
+	sub.w %d0,%d7
+	jbmi 6f
+2:	move.l (%a1)+,%d1
+	cmp.l %a6,%d1
+	beq.s 3f
+	cmp.l %d4,%d1
+	bne.s 7f
+3:	addq.w #1,%d0
+	dbra %d7,2b
+	cmp.w #HREDY,%d0
+	jbne 6f
+	suba.l %a6,%a6
+	subq.l #1,%a6
+	move.l %a6,%d4
+	jbra 11b
+7:	move.l %a6,%d4
+	movea.l %d1,%a6
 	moveq #0,%d1
-	move.b (%a1)+,%d1
+	move.b -4(%a1),%d1
 	moveq #0,%d3
-	move.b (%a1)+,%d3
+	move.b -3(%a1),%d3
+	moveq #0,%d5
 	move.b (%a3,%d1.w),%d5		| which ground colour
 	jbmi 21f
 	move.b (%a4,%d3.w),%d3
@@ -1826,7 +1847,7 @@ HSPLY = 48
 	add.w %d3,%d5
 	move.w 4(%a5,%d5.w),%d2
 	jbra 24f
-22:	move.b -1(%a1),%d3		| something else: as on the CPC
+22:	move.b -3(%a1),%d3		| something else: as on the CPC
 21:	moveq #0,%d5
 	add.w %d1,%d1
 	move.w (%a2,%d1.w),%d2
@@ -1834,8 +1855,7 @@ HSPLY = 48
 	add.w %d3,%d3
 	move.w (%a2,%d3.w),%d2
 24:	moveq #0,%d1
-	move.b (%a1),%d1
-	addq.l #2,%a1
+	move.b -2(%a1),%d1
 	add.w %d1,%d1
 	move.w (%a2,%d1.w),%d3		| kerb: white, or red
 	lsr.w #1,%d5			| from 8 to 4 bytes a set (d5 = 8 x set, perhaps + 2)
@@ -1846,55 +1866,28 @@ HSPLY = 48
 	jbne 26f
 	addq.w #2,%d5
 25:	move.w 24(%a5,%d5.w),%d3
-26:
-	cmp.l %d2,%d7
-	jbne 3f
-	cmp.w %d3,%d4
-	jbne 3f
-	cmp.w #HREDY,%d0
-	jbne 5f
-3:	move.l %d2,%d7
-	move.w %d3,%d4
+26:	tst.b %d4			| (the fourth byte of a pattern is always 0)
+	bne.s 27f
+	cmp.l -12(%a0),%d2		| other pattern, same colours
+	bne.s 27f
+	cmp.w -8(%a0),%d3
+	jbeq 3b
+27:	move.l %a6,%d4
 	move.w %d0,%d1
 	sub.w %d6,%d1
 	move.w %d0,%d6
-	move.w %d1,(%a0)+
+	move.b %d1,-27(%a0)
+	addq.l #2,%a0
 	move.l %d2,(%a0)+
 	move.w %d3,(%a0)+
-	cmp.w #HREDY,%d0
-	bcs.s 31f
-	tst.b NRED+1
-	bne.s 31f
-	st NRED+1
-	or.w #0x8000,-2(%a0)
-31:	move.w NSKE,(%a0)+
-	move.w #0xfff,NSKE
-5:	addq.w #1,%d0
-	jbra 2b
-6:	| changes on successive lines share one interrupt. In the top byte of each entry's line count goes how many lines
-	| there are from its interrupt to the one after: there is no time for working that out in the interrupt
-	movea.l %a0,%a1
-	move.w #255,%d1
-	move.w %d1,%d2
-61:	cmpa.l NBNEW,%a1
-	jbls 64f
-	lea -10(%a1),%a1
-	cmp.b #1,%d1
-	jbeq 62f
-	move.w %d1,%d2
-	jbra 63f
-62:	cmp.w #255,%d2
-	jbcc 63f
-	addq.w #1,%d2
-63:	move.w (%a1),%d1
-	move.b %d2,(%a1)
-	jbra 61b
-64:	move.w #255,(%a0)+		| ends
-	move.w #255,10-2(%a0)
-	move.l %d7,(%a0)+
-	move.w %d4,(%a0)+
 	move.w #0xfff,(%a0)+
-	move.l #0x00ff0000,(%a0)+
+	move.w NLBLU,(%a0)+
+	move.w NLMET,(%a0)+
+	jbra 3b
+6:	st -27(%a0)			| 255: no more of them
+	st -13(%a0)
+	move.l %a0,NLEND
+	lea ST,%a6
 	move.l 0x34(%sp),%a5
 	| ask the VBL to flip
 	move.l NBNEW,NBPEND
@@ -1939,15 +1932,7 @@ NFADE:	move.w #8,%d7
 	move.w %d0,(%a1)+
 	dbra %d1,4b
 	move.w NPALP+10,(%a1)		| colour 5 on the ground
-	| damage meter: green, orange from 7 hits, red from 14
-	lea ADMG,%a0
-	cmp.b #7,0x1768-0x8000(%a5)
-	jbcs 41f
-	addq.l #2,%a0
-	cmp.b #14,0x1768-0x8000(%a5)
-	jbcs 41f
-	addq.l #2,%a0
-41:	move.w (%a0),%d0
+	move.w NLMT0,%d0		| damage meter
 	jbsr NDIMC
 	move.w %d0,NPALP+22
 	lea NHUDC(%pc),%a0		| read-outs: yellow, red, orange; and red again for the bottom line
@@ -1965,39 +1950,44 @@ NFADE:	move.w #8,%d7
 4:	cmp.w #8,%d7
 	jbeq 9f
 	movea.l NBNEW,%a0
-5:	cmp.w #255,(%a0)+
-	jbeq 9f
-	moveq #3,%d1
+	lea 28(%a0),%a0
+5:	cmpa.l NLEND,%a0
+	jbcc 9f
+	addq.l #2,%a0
+	moveq #5,%d1
 6:	move.w (%a0),%d0
-	move.w %d0,%d2
-	and.w #0x8000,%d2
 	jbsr NDIMC
-	and.w #0xfff,%d0
-	or.w %d2,%d0
 	move.w %d0,(%a0)+
 	dbra %d1,6b
 	jbra 5b
 9:	rts
-| list entry for the backdrop's own colours, once, if it has any: a0 = list, d3 = colour 5 so far, d6 = line of the last entry
+| the backdrop's own colours, once, if it has any: a0 = list, d3 = colour 5 so far, d6 = line of the last entry
+HREDY = 160				| from this line on colour 11 is red
+HSPLY = 48				| and from this one 12 to 14 are the backdrop's
 NBGSP:	tst.w NBGH
 	jbeq 9f
 	tst.b NBGS
 	jbne 9f
 	st NBGS
+	move.l NBGX,NLTOP
+	move.w NBGX+4,NLTOP+4
 	moveq #HSPLY,%d5
-	sub.w %d6,%d5
-	jbne 1f
-	move.l NBGX,-6(%a0)		| together with the band that begins there
-	move.w NBGX+4,-2(%a0)
-	rts
-1:	move.w %d5,(%a0)+
-	move.w %d3,%d5
-	or.w #0x8000,%d5
-	move.w %d5,(%a0)+
-	move.l NBGX,(%a0)+
-	move.w NBGX+4,(%a0)+
-	moveq #HSPLY,%d6
+	cmp.w %d5,%d6
+	jbne NLSKY
+	move.l NBGX,-12(%a0)		| together with the band that begins there
+	move.w NBGX+4,-8(%a0)
 9:	rts
+| list entry above the horizon: line d5, colour 5 = d3
+NLSKY:	move.w %d5,-(%sp)
+	sub.w %d6,%d5
+	move.w (%sp)+,%d6
+	move.b %d5,-27(%a0)
+	addq.l #2,%a0
+	move.l NLTOP,(%a0)+
+	move.l NLTOP+4,(%a0)+
+	move.w %d3,(%a0)+
+	move.w NLMET,(%a0)+
+	rts
 NHUDC:	.dc.w 0xff0,0xf00,0xfc3,0xfff,0xf00
 NDIMC:	cmp.w #8,%d7			| d0 = STE colour times d7/8
 	jbeq 9f
@@ -2050,7 +2040,6 @@ NVBL:	clr.b 0xfffffa1b.w		| timer B off
 1:	move.l %d0,NBCUR
 	clr.l NBPEND
 	lea NPALP,%a0
-	move.w 24(%a0),NBLU
 	move.w 10(%a0),NTOP
 2:	lea 0xffff8240.w,%a1
 	moveq #5,%d0
@@ -2060,15 +2049,13 @@ NVBL:	clr.b 0xfffffa1b.w		| timer B off
 	jbeq 4f
 	move.w NPALP+22,NTPM
 	lea NHPAL,%a0
-	move.w 8(%a0),NRDN
 	move.l (%a0),NTPH
 	move.l 4(%a0),NTPH+4
 4:	move.l (%a0)+,(%a1)+
 	move.l (%a0)+,(%a1)+
 	rts
-| Colour list: words (lines since the last change, 4 colours), ended by 255. The interrupt comes one line EARLY, then
-| waits for the end of that line. Taken directly at the line's end it would often be too late: the blitter or a long
-| instruction can hold the CPU up for longer than the gap between two lines.
+| The interrupt comes at the end of the line before a change. If the blitter or a long instruction holds the CPU up, the
+| change arrives part of the way along the line; that is accepted, waiting for the line's end cost 4% of all time
 | every VBL: restart the list
 NVBT:	clr.b 0xfffffa1b.w
 	move.l NBCUR,%d0
@@ -2078,60 +2065,21 @@ NVBT:	clr.b 0xfffffa1b.w
 	move.l NTPH,0xffff8258.w
 	move.l NTPH+4,0xffff825c.w
 	movea.l %d0,%a0
-	move.l %a0,NBPTR
-	move.w (%a0),%d0
-	cmp.w #255,%d0
-	jbeq 9f
-	subq.b #1,%d0
-	move.b %d0,0xfffffa21.w
+	move.b 1(%a0),0xfffffa21.w	| lines to the first change
 	move.b #8,0xfffffa1b.w
-	move.b (%a0),%d1
-	move.b %d1,NBR
-	move.b %d1,0xfffffa21.w		| loaded when the first count runs out
+	move.b 15(%a0),0xfffffa21.w	| and from there to the second: loaded when the first count runs out
+	lea 28(%a0),%a0
+	move.l %a0,TIMB+4
 9:	rts
-TIMB:	movem.l %d0-%d2/%a0-%a1,-(%sp)
-	move.b B_CTL.w,%d2		| hold the blitter
-	bpl.s 1f
-	clr.b B_CTL.w
-1:	clr.b VTOP
-	movea.l NBPTR,%a0
-	addq.l #2,%a0
-	move.b NBR,%d0
-	lea 0xfffffa21.w,%a1
-2:	subq.b #1,%d0
-	moveq #60,%d1			| (limit, in case something held us up for more than a line)
-3:	cmp.b (%a1),%d0			| the counter steps at the end of each line
-	dbcc %d1,3b
-	move.w (%a0),%d1
-	bmi.s 5f			| a band of the sky
-	move.l (%a0)+,0xffff8258.w
+TIMB:	move.l %a0,-(%sp)
+	.dc.w 0x207c,0,0		| movea.l #n,%a0 (where the list has got to is kept in this instruction)
+	move.w (%a0)+,0xfffffa20.w	| the timer's register is the low byte. It has to be in time for the next line's end
+	move.l (%a0)+,0xffff8258.w	| the ground's before the others: they matter most
 	move.l (%a0)+,0xffff825c.w
-	tst.w -2(%a0)
-	bpl.s 51f
-	move.w NBLU,0xffff824a.w
-51:	tst.w -4(%a0)			| below the damage meter: colour 11 is red
-	bpl.s 6f
-	move.w NRDN,0xffff8256.w
-	bra.s 6f
-5:	move.w %d1,0xffff824a.w
-	addq.l #2,%a0
-	tst.w (%a0)
-	bpl.s 52f
-	move.l (%a0),0xffff8258.w
-	move.w 4(%a0),0xffff825c.w
-52:	addq.l #6,%a0
-6:	move.w (%a0)+,%d1
-	cmp.b #1,%d1
-	beq.s 2b
-	subq.l #2,%a0
-	lsr.w #8,%d1
-	move.b %d1,(%a1)
-	move.b %d1,NBR
-	move.l %a0,NBPTR
-	tst.b %d2
-	bpl.s 4f
-	bset #7,B_CTL.w			| and let it go on
-4:	movem.l (%sp)+,%d0-%d2/%a0-%a1
+	move.w (%a0)+,0xffff824a.w
+	move.w (%a0)+,0xffff8256.w
+	move.l %a0,TIMB+4
+	movea.l (%sp)+,%a0
 	rte
 
 | ---- before the CPC-format converter draws into a buffer that held a native picture

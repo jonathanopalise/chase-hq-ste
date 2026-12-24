@@ -37,6 +37,15 @@ for b in blk[1:]:
                 g=lambda w:tuple((((w>>k&7)<<1)|(w>>k+3&1))*17 for k in(8,4,0));cur[11]=g(W2(sy['NPALP']+22))
                 for k in range(4):cur[12+k]=g(W2(sy['NHPAL']+2*k))
             for yy in range(200):lp[yy]=list(cur)
+            if 'NLEND' in sy:
+                y=ram[q+1];d=ram[q+15];e=q+28
+                while 1:
+                    if y>199:break
+                    cur[5]=g(W2(e+10));cur[11]=g(W2(e+12))
+                    for k in range(4):cur[12+k]=g(W2(e+2+2*k))
+                    for yy in range(y,200):lp[yy]=list(cur)
+                    y+=d;d=ram[e+1];e+=14
+                q=0;ram=bytes([0,255])+ram[2:]
             while W2(q)!=255:
                 y+=W2(q)&255
                 f=lambda n:(((n&7)<<1)|(n>>3))*17;g=lambda w:(f(w>>8&15),f(w>>4&15),f(w&15));z=W2(q+2)

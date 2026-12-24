@@ -106,13 +106,20 @@ and the road's below the horizon. Stage 1 went from 10.3 to 9.9 frames a second 
 
 The five cars to chase are drawn from a supplied sheet, matched to the stages by what the briefings call them. The traffic (two kinds a
 stage) is the same cars repainted: the light and shade of the paint is carried over to three colours the stage's palette already has,
-so traffic costs no colours. The game's own smoke, flames and arrow still go on top of the car being chased. The program needs 802K.
+so traffic costs no colours. The game's own smoke, flames and arrow still go on top of the car being chased. The program needs 807K.
 
 ## Where the time goes
 
-Measured with the emulator's profiler over 100 seconds of driving on each stage. One picture takes about 98 ms: drawing the road 25%,
-sprites 22%, mid-screen colour changes 15%, working out the road's shape 12%, the HUD 7%, wiping the last picture 7%, tunnels 3%,
-backdrop 2%, waiting for the display 2%, game logic 2%, controls and sound under 1% each.
+Measured with the emulator's profiler over 100 seconds of driving on each stage, before the change to the mid-screen colours described
+below. One picture took about 98 ms: drawing the road 25%, sprites 22%, mid-screen colour changes 15%, working out the road's shape 12%,
+the HUD 7%, wiping the last picture 7%, tunnels 3%, backdrop 2%, waiting for the display 2%, game logic 2%, controls and sound under 1% each.
+
+The mid-screen colour changes now take about 5%. The Timer B interrupt no longer waits for the end of a line: it copies one ready-made entry
+of the list (all six colours that ever change) and leaves. The price is that a change can come part of the way along its line when the
+blitter has the bus: about two lines in each displayed frame, never by a whole line (`late2.py` measures this from `flick.sh`'s
+recording). The list is quicker to make too: the CPC's ground patterns mostly alternate between two, and those lines are now skipped.
+On stages 1 to 5 that took test runs from 10.9, 10.7, 8.8, 10.4 and 10.6 to 11.8, 11.7, 9.3, 11.6 and 11.5 frames a second
+(other stretches of road than the figures below, so not to be compared with those).
 
 The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.
 On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.
