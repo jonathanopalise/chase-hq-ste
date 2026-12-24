@@ -191,18 +191,24 @@ CSMSG:	.asciz "\r\nPreparing sprites...\r\n"
 	move.l %d1,(%a0)+
 	add.l #0xff,%d2
 	clr.b %d2
-	move.l %d2,SCR1
+	move.l %d2,%d1
+	jbsr CSSCR
+	move.l %d1,SCR1
 	add.l #32000,%d2
 	move.l %d2,(%a0)+		| what the screen leaves of the larger part
 	move.l %d3,(%a0)+
 	clr.l (%a0)
 	move.l #SCRBUF+0xff,%d0
 	clr.b %d0
+	move.l %d0,%d1
+	jbsr CSSCR
+	move.l %d1,%d0
 	move.l %d0,SCR0
 	move.l %d0,SHOWN
 	move.w #2,NSCN
 	move.l SCR2A,%d1		| a third screen, if there was memory for it: no waiting for a free one
 	beq.s 1f
+	jbsr CSSCR
 	move.l %d1,SCR2
 	addq.w #1,NSCN
 	movea.l %d1,%a0
@@ -782,7 +788,6 @@ KEYSCAN: movem.l %d0-%d1/%a0-%a1,-(%sp)
 	.include "video.s"
 	.include "lib.s"
 	.include "say.s"
-	.include "cspr.s"
 	.balign 2
 	.include "z80.s"
 	.balign 2
@@ -792,6 +797,7 @@ KEYSCAN: movem.l %d0-%d1/%a0-%a1,-(%sp)
 .ifdef NAT
 .ifndef NATS
 	.include "nat.s"
+	.include "cspr.s"
 .endif
 .endif
 	.balign 2

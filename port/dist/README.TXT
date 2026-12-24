@@ -1,7 +1,7 @@
 CHASE H.Q. - Amstrad CPC version, recompiled for the Atari STE
 ==============================================================
 
-Needs:  Atari STE, 1 MB RAM (827K free), colour/TV display (50 Hz).
+Needs:  Atari STE, 1 MB RAM (834K free), colour/TV display (50 Hz).
         With 2 MB or more the radio messages are spoken.
 
 Running it
@@ -42,8 +42,8 @@ Differences from the CPC
     averages about 13 to 16 frames a second depending on the stage.
     With 33K more memory a third screen makes it a little faster.
   - With 2 MB or more, memory that is left over is filled with ready-made
-    code for drawing the sprites, which makes the game about 2 to 6 percent
-    faster. Writing it takes up to 16 seconds after loading ("Preparing
+    code for drawing the sprites, which makes the game about 4 to 10 percent
+    faster. Writing it takes up to 11 seconds after loading ("Preparing
     sprites..."); with 4 MB there is room for all of it.
   - All levels are in memory, so there is no loading between stages.
   - Crash and turbo effects play as DMA samples in the background; on the

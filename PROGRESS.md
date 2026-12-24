@@ -161,16 +161,35 @@ into the blitter's end masks, so that every line is a plain 0203 copy, all four 
 FASTER, lines are sorted by words, FXSR and NFSR. Different here:
 
 - All 16 places instead of the 8 even ones, as things move by single pixels.
-- The code depends on the silhouette only, so stages share it: 502 pictures have 220 silhouettes. All of it takes 1376K, tables included.
-- What fits is what is made, the player's car first and then small things before large ones. 4 MB has room for all, 2 MB (with speech)
-  for about 560K. Sprites that are partly off the screen or behind a crest, or have no code, are drawn as before (`NBANDS`).
-- Runs of lines alike are looped, one blit a line: long blits that hold the bus would delay the mid-screen colour changes.
+- The code depends on the silhouette only, so stages share it: 502 pictures have 220 silhouettes.
+- Every picture gets a copy of its colours in the order the blitter reads them: line by line from the first word used to the last, plane
+  by plane. With FXSR and NFSR set as needed it reads the same words at all 16 places, so its source address is right for the next line
+  by itself. The screen address needs 152 added, straight in the blitter's register (only the lower half is written: copies are placed so
+  that they cross no 64K border, and so are the screens if there is memory). A line costs three instructions, and its masks if they change.
+- Lines are not looped but written out, one blit a line: long blits that hold the bus would delay the mid-screen colour changes.
+- 63% of all lines have the shape of the line above them. Those are worked out once.
+- All-black pictures (shadows) are drawn without reading anything.
+- What fits is what is made, the player's car first and then small things before large ones. All of it takes 1454K, which 4 MB has room
+  for; 2 MB (with speech) has about 550K. Sprites that are partly off the screen or behind a crest, or have no code, are drawn as before
+  (`NBANDS`).
 
-Drawing the sprites of stage 4 went from 79,700 to 50,300 cycles a picture. Between the same two points of the test runs, stages 1 to 5
-went from 15.4, 15.3, 12.9, 15.1 and 15.4 to 16.1, 16.1, 13.3, 16.0 and 16.1 frames a second (2 MB: stages 1, 3 and 4 15.9, 13.2, 15.7).
-Writing the code takes 16 seconds for all of it, 7 on 2 MB. `cscheck.py` runs all 3936 routines through a model of the blitter and compares
-them with the pictures. Making the code only when it is first needed was considered: about one new routine a picture, at 32,000 cycles
-each, would eat up the gain the first time round.
+Cycles a picture for drawing on stage 4, calls included: about 90,000 without, 60,000 with the first version, 45,000 now. 21,000 of that
+is the blitter moving data. Frames a second between the same two points of the test runs, with three screens:
+
+| Stage | without | first version | now | now, 2 MB |
+|---|---|---|---|---|
+| 1 | 15.4 | 16.1 | 16.6 | 16.3 |
+| 2 | 15.3 | 16.1 | 16.6 | |
+| 3 | 12.9 | 13.3 | 13.7 | 13.4 |
+| 4 | 15.1 | 16.0 | 16.6 | 16.1 |
+| 5 | 15.4 | 16.1 | 16.7 | |
+
+Writing the code takes 11 seconds for all of it (16 with the first version), 5 on 2 MB. `cscheck.py` runs all routines on all pictures,
+8448 cases, through a model of the blitter and compares the results.
+
+Looked into and left out: masks kept in registers (no gain, they change too often), runs of lines plane by plane (0.2 to 0.4%, and long
+blits), making the code only when it is first needed (about one new routine a picture; at 20,000 to 30,000 cycles each that eats up the gain
+the first time round).
 
 The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.
 On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.
