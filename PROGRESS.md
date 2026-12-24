@@ -153,6 +153,25 @@ Stage 3 was the slowest because of what stands beside its road: tower blocks, an
 Test runs on stages 1 to 5 went from 14.4, 14.6, 11.0, 14.2 and 14.4 to 15.7, 15.6, 13.2, 15.0 and 15.5 frames a second with three
 screens. With two, stage 1 went from 13.5 to 14.7 and stage 3 from 10.4 to 12.4. The program needs 824K, 13K more than before.
 
+## Compiled sprites (2 MB and up)
+
+After Jonathan Thomas's FASTER (le-mans-minigame, `src/sprite_spans.php`). There, PHP writes the code when the game is built; here `cspr.s`
+does it on the STE at the end of loading. For each silhouette and each of the 16 places in a word it writes 68000 code that puts the shape
+into the blitter's end masks, so that every line is a plain 0203 copy, all four planes in one go, with nothing to cut out first. As in
+FASTER, lines are sorted by words, FXSR and NFSR. Different here:
+
+- All 16 places instead of the 8 even ones, as things move by single pixels.
+- The code depends on the silhouette only, so stages share it: 502 pictures have 220 silhouettes. All of it takes 1376K, tables included.
+- What fits is what is made, the player's car first and then small things before large ones. 4 MB has room for all, 2 MB (with speech)
+  for about 560K. Sprites that are partly off the screen or behind a crest, or have no code, are drawn as before (`NBANDS`).
+- Runs of lines alike are looped, one blit a line: long blits that hold the bus would delay the mid-screen colour changes.
+
+Drawing the sprites of stage 4 went from 79,700 to 50,300 cycles a picture. Between the same two points of the test runs, stages 1 to 5
+went from 15.4, 15.3, 12.9, 15.1 and 15.4 to 16.1, 16.1, 13.3, 16.0 and 16.1 frames a second (2 MB: stages 1, 3 and 4 15.9, 13.2, 15.7).
+Writing the code takes 16 seconds for all of it, 7 on 2 MB. `cscheck.py` runs all 3936 routines through a model of the blitter and compares
+them with the pictures. Making the code only when it is first needed was considered: about one new routine a picture, at 32,000 cycles
+each, would eat up the gain the first time round.
+
 The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.
 On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.
 Changed digits now go to the screen by blitter: the HUD's copy in memory has sky colour in its gaps, so a 16-pixel group is one

@@ -1757,6 +1757,52 @@ NBANDS:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	move.w NS_X,%d4
 	moveq #15,%d6
 	and.w %d4,%d6			| shift
+	| is there code for it (cspr.s)? Only for the whole of it
+	move.l CSTAB,%d0
+	jbeq 9f
+	tst.w %d4
+	jbmi 9f
+	move.w %d4,%d1
+	add.w NS_PW,%d1
+	cmp.w #320,%d1
+	jbgt 9f
+	tst.w %d7
+	jbmi 9f
+	cmp.w NS_B,%d5
+	jble 9f
+	movea.l %d0,%a0
+	move.w NS_CS,%d0
+	lsl.w #4,%d0
+	add.w %d6,%d0
+	lsl.w #2,%d0
+	move.l (%a0,%d0.w),%d0
+	jbeq 9f
+	move.l %a6,-(%sp)
+	pea 8f(%pc)
+	move.l %d0,-(%sp)
+	movea.l NSCR,%a1
+	mulu #160,%d7
+	adda.l %d7,%a1
+	lsr.w #4,%d4
+	lsl.w #3,%d4
+	adda.w %d4,%a1
+	movea.l NS_P,%a0
+	addq.l #2,%a0
+	move.w #10,B_SXI.w
+	move.w #8,B_DXI.w
+	move.w #0x0203,B_HOP.w
+	lea B_EM1.w,%a2
+	lea B_SRC.w,%a3
+	lea B_DST.w,%a4
+	lea B_YC.w,%a5
+	lea B_CTL.w,%a6
+	moveq #4,%d0
+	move.w #160,%d2
+	move.w NS_STR,%d3
+	rts				| to the code
+8:	movea.l (%sp)+,%a6
+	jbra 99f
+9:
 	movea.l NS_BL,%a3
 	lea B_SRC.w,%a4			| (first of the registers used for every pass)
 	move.w #-1,B_EM2.w
@@ -2039,6 +2085,8 @@ NFIX:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	add.w %d1,NS_B
 	move.w (%a0)+,%d1
 	jbmi 3f				| only moved
+	move.w %d1,NS_CS
+	add.w #ACSN+1,NS_CS
 	lsl.w #2,%d1
 	lea CARBL,%a0
 	move.l (%a0,%d1.w),NS_BL
@@ -2981,6 +3029,8 @@ NBIG2:	moveq #0,%d0			| perspective size, as the game works it out
 	move.w (%a0)+,NS_H
 	move.w (%a0)+,%d0
 	move.b %d0,NS_PL
+	lsr.w #4,%d0
+	move.w %d0,NS_CS		| its number for cspr.s
 	move.l %a0,NS_P
 	clr.b NS_M
 	move.w NS_STR,%d0		| the rectangles come after the pixels

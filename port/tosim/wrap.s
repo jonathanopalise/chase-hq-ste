@@ -92,6 +92,9 @@ TRAP1:	move.w (%sp),%d0
 	cmp.w #0x48,%d0			| Malloc: one block of MFREE bytes
 	bne.s 1f
 	move.l (%a0),%d1
+	move.l MLEFT,%d0		| Malloc(-1): how much is free
+	cmp.l #-1,%d1
+	beq JNK
 	moveq #0,%d0
 	cmp.l MLEFT,%d1
 	bhi JNK

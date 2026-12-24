@@ -5,12 +5,12 @@ env "$@" KEYS=$O/keys.bin CKS=/tmp/cks INITRAM=$O/init.bin ./trace2 snap.bin /tm
 cd $O; sed -i 's#"[^"]*snap[ste]*.bin"#"init.bin"#' main.s; python3 mkp.py main.s T.PRG --defsym BARE=1 --defsym DEMO=1 $TR 2>&1 | grep text
 m68k-linux-gnu-ld -Ttext 0x1100 -e 0 -T prg.ld --defsym BASE=0x1100 -o t.elf m.o 2>/dev/null; m68k-linux-gnu-nm t.elf | sort > t.sym
 sy(){ awk -v s=$1 '$3==s{print $1}' t.sym; }
-printf 'r sr=$2700\n' > sr.ini; printf "b pc = \$$(sy start) :once :trace :file sr.ini\nb pc = \$$(sy TRAP) :once :file tr.ini\n" > dbg.ini
+printf 'r sr=$2700\n' > sr.ini; python3 ../fix8.py >> sr.ini; printf "b pc = \$$(sy start) :once :trace :file sr.ini\nb pc = \$$(sy TRAP) :once :file tr.ini\n" > dbg.ini
 printf "r\nm \$$(sy TRAPINF) 16\nquit 0\n" > tr.ini
-L=""; for v in $V; do printf "savebin r$v.bin 0 \$100000\nm \$ff8200 16\nm \$ff8240 32\nm \$$(sy FLIPS) 8\n" > s$v.ini; echo "b VBL = $v :once :trace :file s$v.ini" >> dbg.ini; L=$v; done
+L=""; for v in $V; do printf "savebin r$v.bin 0 \$${DUMP:-100000}\nm \$ff8200 16\nm \$ff8240 32\nm \$$(sy FLIPS) 8\n" > s$v.ini; echo "b VBL = $v :once :trace :file s$v.ini" >> dbg.ini; L=$v; done
 printf "quit 0\n" >> s$L.ini
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy HOME=$PWD
-timeout ${TMO:-100} hatari --tos none --machine ste --memsize 1 --sound off --fast-forward on --frameskips 50 --confirm-quit off --parse dbg.ini T.PRG < /dev/null > h.log 2>&1
+timeout ${TMO:-100} hatari --tos none --machine ste --memsize ${MEM:-1} --sound off --fast-forward on --frameskips 50 --confirm-quit off --parse dbg.ini T.PRG < /dev/null > h.log 2>&1
 python3 - $V <<'EOF'
 import re,sys
 from PIL import Image

@@ -65,10 +65,46 @@ ISSTE:
 1:	add.l #255,%d0
 	clr.b %d0
 	move.l %d0,SCR2A
+	| what is still free is for ready-made code to draw sprites with (cspr.s)
+	clr.l CSTAB
+	move.l #-1,-(%sp)
+	move.w #0x48,-(%sp)		| Malloc: how much is there?
+	trap #1
+	addq.l #6,%sp
+	sub.l #CSKEEP,%d0
+	cmp.l #CSMIN,%d0
+	blt.s 1f
+	move.l %d0,%d7
+	pea CSMSG(%pc)
+	move.w #9,-(%sp)
+	trap #1
+	addq.l #6,%sp
+	move.l %d7,-(%sp)
+	move.w #0x48,-(%sp)
+	trap #1
+	addq.l #6,%sp
+	tst.l %d0
+	ble.s 1f
+	movea.l %d0,%a0
+	move.l %d7,%d0
+	jbsr CSPR
+1:	bra.s 2f
+CSKEEP = 16384				| left for the system
+CSMIN = 100000				| not worth it with less
+CSMSG:	.asciz "\r\nPreparing sprites...\r\n"
+	.balign 2
+2:
 .endif
 .ifdef BARE
 	clr.l SPLD
 	clr.l SCR2A
+	clr.l CSTAB
+.ifdef CSPRT				| test: size of the memory from 2 MB on
+	lea SSTK,%sp
+	lea 0x200000,%a0
+	move.l #CSPRT,%d0
+	jbsr CSPR
+.endif
 .ifdef TRIP
 	move.l #0xf0000,SCR2A
 .endif
@@ -746,6 +782,7 @@ KEYSCAN: movem.l %d0-%d1/%a0-%a1,-(%sp)
 	.include "video.s"
 	.include "lib.s"
 	.include "say.s"
+	.include "cspr.s"
 	.balign 2
 	.include "z80.s"
 	.balign 2

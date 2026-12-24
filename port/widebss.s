@@ -85,6 +85,8 @@ NRL:	.space 4
 NHP:	.space 4
 NS_P:	.space 4
 NS_BL:	.space 4
+NS_CS:	.space 2
+NS_PA2:	.space 2
 NS_TS:	.space 4
 NS_TC:	.space 2
 NS_T:	.space 2
