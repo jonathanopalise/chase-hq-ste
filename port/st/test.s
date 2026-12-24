@@ -140,6 +140,8 @@ SKIPRS:	movem.l %d0/%a0-%a3,-(%sp)
 2:	movem.l (%sp)+,%d0/%a0-%a3
 	rts
 	.include "lib.s"
+	.include "say.s"
+	.balign 2
 	.include "z80.s"
 	.balign 2
 .ifdef HUD
@@ -154,6 +156,14 @@ JTRAP:	jmp TRAP
 	.balign 2
 	.org 0x1d000
 	.include "widebss.s"
+SPLD:	.long 0
+SAYN:	.long 0
+SAYB:	.word 0
+SPMODE:	.word 0
+SPTMP:	.word 0
+SPRND:	.word 0
+VBLC:	.word 0
+CUR:	.word 0
 SNAP:	.incbin "../snap.bin"
 KEYS:	.incbin "keys.bin"
 KEYEND:	.balign 4

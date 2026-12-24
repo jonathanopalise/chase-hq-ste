@@ -80,7 +80,7 @@ int main(int ac,char**av){ // snap.bin outprefix script polls
  FILE*f=fopen(av[1],"rb");fread(M,1,65536,f);fclose(f); f=fopen("levels.bin","rb"); if(f){fread(blk[1],1,8192*6,f);fclose(f);} 
  z80_init(&c);c.read_byte=rb;c.write_byte=wb;c.port_in=in;c.port_out=out; c.pc=0x300;c.sp=0x300; script=atoi(av[3]); if(ac>5)rs=atoi(av[5]);
  if(getenv("CHEAT")){M[0x1077]=0;M[0x1078]=0;M[0x1079]=0;M[0x2022]=0;M[0x11b9]=0x36;M[0x11ba]=0x30;} if(getenv("TURBO"))M[0x3820]=0; if(getenv("ONEHIT")){static uint8_t z[]={0x3e,5,0x32,0x67,0x17,0xc3,0x66,0x11};memcpy(M+0x3c8c,z,8);} 
- if(getenv("STAGE")){int s=atoi(getenv("STAGE"));M[0x335]=s;uint8_t z[]={0x3e,s,0x77,0x3e,2,0xc9};memcpy(M+0x40,z,6);M[0x313]=0xcd;M[0x314]=0x40;M[0x315]=0;}
+ M[0x35f]=0xcd;M[0xb7a]=0xc9; if(getenv("STAGE")){int s=atoi(getenv("STAGE"));M[0x335]=s;uint8_t z[]={0x3e,s,0x77,0x3e,2,0xc9};memcpy(M+0x40,z,6);M[0x313]=0xcd;M[0x314]=0x40;M[0x315]=0;}
  char p[300]; if(getenv("KEYS"))keyrec=fopen(getenv("KEYS"),"wb"); if(getenv("HASH"))hashf=fopen(getenv("HASH"),"w"); if(getenv("AYLOG"))aylog=fopen(getenv("AYLOG"),"w");
  if(getenv("INITRAM")){f=fopen(getenv("INITRAM"),"wb");fwrite(M,1,65536,f);fclose(f);}
  trace(atoi(av[4]),av[2]); if(keyrec)fclose(keyrec); if(hashf)fclose(hashf);

@@ -23,8 +23,13 @@ ov(0x0bed,'''
 	lea 0x59ab-0x8000(%a5),%a1
 	jbsr LEVCPY''',use={'A'},de=ALLDEF)
 ov(0x0c52,'	jmp TRAP')
-ov(0x0b7e,'''	move.b 8(%a6),%d0
-	jbsr SPEECH''',use={"A'"},de=ALLDEF)
+# setting off: always a caption, as on the 64K CPC, and none of the 128K one's speech (trace.c changes the original the same way)
+# captions or samples: say.s
+ov(0x035f,'	move.w #L0362-ST,-(%sp)\n	jbra L1db4',next=(0x0362,0x1db4),use={'A','H','L'},nofall=1)
+ov(0x0b79,'	jbsr SPTUP',use={"A'"},de=ALLDEF)
+ov(0x1dd0,'	move.b %d0,0x17c1-0x8000(%a5)\n	jbsr SPMSG',use={'A','H','L'},de=ALLDEF)
+ov(0x1dd4,'	jbsr SPTICK\n	jbeq L1dd3\n	move.b 0x17c1-0x8000(%a5),%d0',next=(0x1dd7,0x1dd3),de={'A'})
+ov(0x3c5c,'	jbsr SPSEE\n	move.w #0x11de,{HL}',next=(0x3c5f,),de={'H','L'})
 ov(0x0f14,'	jbsr KEYSCAN',de=ALLDEF)
 ov(0x0dcd,'	jbsr PRESENT',next=(0x0de2,),de={'A','B','Z','S','P'})
 ov(0x0ef4,'''	moveq #7,%d4

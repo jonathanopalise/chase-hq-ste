@@ -106,7 +106,7 @@ and the road's below the horizon. Stage 1 went from 10.3 to 9.9 frames a second 
 
 The five cars to chase are drawn from a supplied sheet, matched to the stages by what the briefings call them. The traffic (two kinds a
 stage) is the same cars repainted: the light and shade of the paint is carried over to three colours the stage's palette already has,
-so traffic costs no colours. The game's own smoke, flames and arrow still go on top of the car being chased. The program needs 807K.
+so traffic costs no colours. The game's own smoke, flames and arrow still go on top of the car being chased. The program needs 765K.
 
 ## Where the time goes
 
@@ -125,6 +125,17 @@ The HUD took 12% before its update path was rewritten: changes now go on a short
 On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.
 Changed digits now go to the screen by blitter: the HUD's copy in memory has sky colour in its gaps, so a 16-pixel group is one
 0203 blit for all four planes. That gives another 0.05 to 0.1 frames a second. In tunnels (black background) the CPU still does it.
+
+## Speech and packing
+
+On machines with 2 MB or more the radio messages are spoken by 29 supplied samples (49.7 s, 623K at 12.5 kHz). The game's own message
+player still decides what is said and which message may cut another off; it just waits for the sample instead of typing text.
+The CPC's five speech clips are gone, so setting off now has a caption (or a sample) as on the 64K CPC.
+The program packs from 562K to 185K and the speech from 623K to 310K, so both fit on one 720K floppy. Unpacking takes 9.3 and
+13.5 seconds on the emulated 8 MHz machine.
+
+The exactness check had not been building since the HUD rewrite (a missing variable), and its script did not make that clear.
+Both are fixed, and all five stages pass again.
 
 ## Next
 

@@ -47,6 +47,13 @@ The same goes for the read-outs' glyph sheet, `port/art/hud.png`: without it the
 ground, road and kerbs for normal, alternative and tunnel stretches. `port/readlight.py chart.png` turns a colour chart like
 `port/art/light/default.png` into entries for it.
 
+## Speech
+
+Put 16-bit mono WAV files named as in `SAY` in `port/mkpack.py` into `port/smp/say/`; `port/st/say.s` says which message uses
+which. They are converted to 8 bits at 12.5 kHz and packed into `SPEECH.DAT`. The game loads that file if the machine has 623K
+left (2 MB and up) and then speaks its messages instead of writing them. The samples are not in this repository; without them there
+are only captions.
+
 ## How it fits together
 
 | File (in `port/`) | Job |
@@ -59,6 +66,8 @@ ground, road and kerbs for normal, alternative and tunnel stretches. `port/readl
 | `mkcar.py` | Turns the car sheet into STE sprites at the chosen width |
 | `mklight.py` | Turns `art/light.py` into tables |
 | `mkhud.py` | Turns the glyph sheet `art/hud.png` into column data for the read-outs |
+| `mkpack.py`, `st/unp.s`, `st/inflate.s` | Pack the program and the speech for the disk (zlib's format), and unpack them on the STE |
+| `st/say.s` | Which speech sample belongs to which message |
 | `joy.py` | On-screen prompts for the joystick, and the missing roof on stage 3 |
 | `st/main.s` | Start-up, interrupts, joystick, sound, exit |
 | `st/nat.s` | Native drawing: two-plane road, Timer B colours, blitter sprites, background, dirty rectangles |
@@ -75,6 +84,8 @@ script, number of polls, random seed and settings:
     echo "a 1 900 4 X=1" | ./nmany.sh                               # exactness check
     ./shot.sh out1 1 900 4 "700 1500" X=1                           # screenshots at those VBLs (needs Pillow)
     ./fps.sh st 1 1500 4 X=1                                        # frame rate
+
+    ./saytest.sh 3 5000 4 5000 STAGE=1                              # what is spoken when, and is it in the sound output
 
 The exactness check covers everything the game keeps in memory except the picture itself, which the STE now draws
 its own way. `cmpv.sh` puts the same game frames from two builds side by side for checking by eye.

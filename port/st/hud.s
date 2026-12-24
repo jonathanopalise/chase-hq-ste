@@ -670,7 +670,13 @@ NBOT:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 .endif
 | ---------------------------------------------------------------- captions
 | (hook at 13b2) A' = 1 normal, 2 double height; DE = screen offset; HL -> text, bit 7 ends it. HL is moved past it
-CAPT:	movem.l %d0-%d2/%d5-%d7/%a0-%a4,-(%sp)
+CAPT:	cmp.w #0x1227,%d3		| OK! PULL OVER CREEP!: not shown when there is speech
+	bne.s 1f
+	jbsr SPON
+	beq.s 1f
+	add.w #20,%d3			| (the game goes on behind the text)
+	rts
+1:	movem.l %d0-%d2/%d5-%d7/%a0-%a4,-(%sp)
 	moveq #0,%d0
 	move.b 8(%a6),%d0		| (it is in A')
 	move.w %d0,CKIND

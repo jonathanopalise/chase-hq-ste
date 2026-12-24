@@ -6,6 +6,7 @@ port/log/
 *.bin
 *.raw
 *.PRG
+*.DAT
 *.ST
 *.zip
 port/st/z80.s
@@ -55,3 +56,6 @@ port/art/back*.png
 # and the other cars: without them the CPC ones are used
 port/art/foes.png
 port/p_*/
+# speech: not ours to publish: port/smp/say/*.wav (see mkpack.py); without them there are only captions
+port/say_*/
+port/fx_*/

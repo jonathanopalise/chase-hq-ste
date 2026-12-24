@@ -1,10 +1,12 @@
 CHASE H.Q. - Amstrad CPC version, recompiled for the Atari STE
 ==============================================================
 
-Needs:  Atari STE, 1 MB RAM (805K free), colour/TV display (50 Hz).
+Needs:  Atari STE, 1 MB RAM (765K free), colour/TV display (50 Hz).
+        With 2 MB or more the radio messages are spoken.
 
 Running it
   CHASEHQ.PRG   copy to a hard disk or floppy and double-click it
+  SPEECH.DAT    the speech; keep it next to CHASEHQ.PRG
   CHASEHQ.ST    720K floppy image; starts by itself from the AUTO folder
 
 Controls (joystick in port 1, the normal joystick port)
@@ -40,6 +42,11 @@ Differences from the CPC
   - There is no speed limiter. Game speed follows the frame rate, which
     averages about 9 to 11 frames a second depending on the stage.
   - All levels are in memory, so there is no loading between stages.
-  - Speech and crash/turbo effects play as DMA samples in the background;
-    on the CPC the game froze while they played.
+  - Crash and turbo effects play as DMA samples in the background; on the
+    CPC the game froze while they played. The CPC's own speech is gone.
+  - With 2 MB or more, and in English, the radio messages during the game
+    are spoken instead of written. On 1 MB, in French, or without
+    SPEECH.DAT they are captions.
+  - Both files are packed. After loading, unpacking takes about 9 seconds
+    for the game and 13 for the speech.
   - Driving is on the joystick only, so the key redefinition screen is gone.

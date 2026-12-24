@@ -1,4 +1,7 @@
 | minimal TOS stand-in: loads a PRG like GEMDOS Pexec, provides trap #1 and a cookie jar
+.ifndef MFREE
+MFREE = 0x1e0000
+.endif
 	.text
 start:	move.w #0x2700,%sr
 	move.b #0x0a,0xffff8001.w
@@ -28,7 +31,7 @@ start:	move.w #0x2700,%sr
 	move.l 6(%a1),%d3
 	move.l 10(%a1),%d4
 	move.l %a0,(%a0)
-	move.l #0x200000,4(%a0)
+	move.l #0x1f0000,4(%a0)
 	lea 0x100(%a0),%a2
 	move.l %a2,8(%a0)
 	move.l %d2,12(%a0)
@@ -63,7 +66,7 @@ start:	move.w #0x2700,%sr
 	bra.s 3b
 4:	adda.l %d0,%a3
 	bra.s 2b
-9:	lea 0x200000,%a1
+9:	lea 0x1f0000,%a1
 	move.l %a0,-(%a1)
 	clr.l -(%a1)
 	move.l %a1,%usp
@@ -81,13 +84,50 @@ TRAP1:	move.w (%sp),%d0
 2:	move.w (%a0)+,%d0
 	addq.w #1,CALLS
 	cmp.w #0x20,%d0
-	beq.s SUP
+	beq SUP
 	cmp.w #0x4a,%d0
-	beq.s OKK
+	beq OKK
 	tst.w %d0
-	beq.s FIN
+	beq FIN
+	cmp.w #0x48,%d0			| Malloc: one block of MFREE bytes
+	bne.s 1f
+	move.l (%a0),%d1
+	moveq #0,%d0
+	cmp.l #MFREE,%d1
+	bhi JNK
+	move.l #0x200000,%d0
+	bra JNK
+1:	cmp.w #0x3d,%d0			| Fopen: any name (counted)
+	bne.s 1f
+	addq.w #1,OPENS
+	moveq #-33,%d0
+	lea SPF,%a1
+	cmpa.l #SPFE,%a1
+	beq JNK
+	clr.l SPOS
+	moveq #6,%d0
+	bra JNK
+1:	cmp.w #0x3f,%d0			| Fread
+	bne OKK
+	addq.l #2,%a0
+	move.l (%a0)+,%d1
+	movea.l (%a0),%a1
+	lea SPF,%a0
+	adda.l SPOS,%a0
+	move.l #SPFE,%d0
+	sub.l %a0,%d0
+	cmp.l %d0,%d1
+	bls.s 2f
+	move.l %d0,%d1
+2:	add.l %d1,SPOS
+	move.l %d1,%d0
+	beq JNK
+3:	move.b (%a0)+,(%a1)+
+	subq.l #1,%d1
+	bne.s 3b
+	bra JNK
 OKK:	moveq #0,%d0
-	bra.s JNK
+	bra JNK
 SUP:	btst #5,(%sp)
 	bne.s 3f
 	move.l %sp,%d0			| user -> super: old ssp returned, continue on user stack in super mode
@@ -121,8 +161,15 @@ FIN2:	bra.s FIN2
 BADEX:	bra.s BADEX
 NOVBL:	rte
 CALLS:	.word 0
+OPENS:	.word 0
+SPOS:	.long 0
 JAR:	.long 0x5f435055,0,0x5f4d4348,0x00010000,0,16
 	.balign 4
+	.org 0x17000			| Hatari writes 8 bytes at $17ff8 before we start
 PRG:	.incbin "CHASEHQ.PRG"
+	.balign 4
+SPF:	.incbin "SPEECH.DAT"
+SPFE:
+	.balign 4
 	.balign 4
 PEND0:	.long 0

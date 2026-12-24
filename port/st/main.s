@@ -54,10 +54,26 @@ NOTSTE:	pea MSGSTE(%pc)
 MSGSTE:	.ascii "\033EThis program needs an Atari STE.\r\n\r\nPress a key.\r\n\0"
 	.balign 2
 ISSTE:
+	bsr SAYLD
+.endif
+.ifdef BARE
+	clr.l SPLD
+.ifdef SAYTEST				| (the debugger puts the unpacked samples there, with the table in front)
+	move.l #0x200000,SPLD
+	lea 0x200000-320,%a0
+	lea SPTAB,%a1
+	moveq #79,%d0
+1:	move.l (%a0)+,(%a1)+
+	dbra %d0,1b
+.endif
 .endif
 	move.w #0x2700,%sr
 .ifdef BARE
+.ifdef SAYTEST
+	move.b #0x0a,0xffff8001.w
+.else
 	move.b #0x05,0xffff8001.w
+.endif
 .endif
 	lea SSTK,%sp
 	| ---- save machine state
@@ -282,8 +298,38 @@ VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	tst.w SPKT
 	beq.s 3f
 	subq.w #1,SPKT
-3:	move.w SMPQ,%d0
-	beq.s 4f
+3:	move.l SAYN,%d0			| something new to say?
+	beq.s 31f
+	clr.l SAYN
+	move.l %d0,SAYP
+	clr.w SPKT
+31:	move.l SAYP,%d0
+	beq.s 34f
+	clr.w SMPQ			| (no effects meanwhile)
+	tst.w SPKT
+	bne 4f
+	movea.l %d0,%a1
+SAYNX:	move.w (%a1)+,%d0
+	bne.s 32f
+	clr.l SAYP			| all said
+	clr.b SAYB
+	bra 4f
+32:	move.l %a1,SAYP
+	lea SPTAB-8,%a1
+	lsl.w #3,%d0
+	adda.w %d0,%a1
+	move.l (%a1)+,%d1
+	add.l SPLD,%d1			| start
+	move.l (%a1),%d2
+	move.l %d2,%d0
+	divu #250,%d0			| time for it, and a little pause
+	addq.w #3,%d0
+	move.w %d0,SPKT
+	add.l %d1,%d2
+	clr.b 0xffff8901.w
+	bra.s 33f
+34:	move.w SMPQ,%d0
+	beq 4f
 	clr.w SMPQ
 	lea SMPTAB-6,%a1
 	mulu #6,%d0
@@ -293,7 +339,7 @@ VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	moveq #0,%d2
 	move.w (%a1),%d2
 	add.l %d1,%d2			| end
-	move.b %d1,0xffff8907.w
+33:	move.b %d1,0xffff8907.w
 	lsr.l #8,%d1
 	move.b %d1,0xffff8905.w
 	lsr.l #8,%d1
@@ -411,6 +457,93 @@ IKSEND:	moveq #0,%d0
 	move.b %d1,0xfffffc02.w
 	dbra %d0,1b
 	rts
+.ifndef BARE
+| ---------------------------------------------------------------- speech samples, if there is room (2 MB and up)
+| The file (see mkpack.py): 'SAY1', samples, bytes unpacked, bytes packed, space needed, a table, the packed data
+SAYLD:	clr.l SPLD
+	lea SAYF(%pc),%a3
+	bsr SAYOP
+	bpl.s 1f
+	lea SAYF2(%pc),%a3
+	bsr SAYOP
+	bmi 9f
+1:	move.w %d0,%d7			| file
+	lea SCRBUF,%a4
+	moveq #20,%d3
+	bsr SAYRD
+	bne 8f
+	cmp.l #0x53415931,(%a4)
+	bne 8f
+	move.l 4(%a4),%d3
+	cmp.l #40,%d3
+	bhi 8f
+	movem.l 8(%a4),%d4-%d6		| unpacked, packed, space
+	move.l %d6,-(%sp)
+	move.w #0x48,-(%sp)		| Malloc
+	trap #1
+	addq.l #6,%sp
+	tst.l %d0
+	ble 8f				| not enough memory: captions
+	movea.l %d0,%a6
+	pea SAYT(%pc)
+	move.w #9,-(%sp)
+	trap #1
+	addq.l #6,%sp
+	lea SPTAB,%a4
+	lsl.l #3,%d3
+	bsr SAYRD
+	bne.s 8f
+	lea (%a6,%d6.l),%a4
+	suba.l %d5,%a4			| packed data to the end of the space
+	move.l %d5,%d3
+	bsr SAYRD
+	bne.s 8f
+	bsr.s SAYCL
+	movem.l %d4/%a6,-(%sp)
+	movea.l %a4,%a0
+	movea.l %a6,%a1
+	lea SCRBUF,%a5
+	bsr INFLATE
+	movem.l (%sp)+,%d4/%a6
+	movea.l %a6,%a0			| what is stored is the step from each value to the next
+	moveq #0,%d0
+	lsr.l #2,%d4
+2:	.rept 4
+	add.b (%a0),%d0
+	move.b %d0,(%a0)+
+	.endr
+	subq.l #1,%d4
+	bne.s 2b
+	move.l %a6,SPLD
+9:	rts
+8:	bsr.s SAYCL
+	rts
+SAYCL:	move.w %d7,-(%sp)
+	move.w #0x3e,-(%sp)		| Fclose
+	trap #1
+	addq.l #4,%sp
+	rts
+SAYOP:	clr.w -(%sp)
+	move.l %a3,-(%sp)
+	move.w #0x3d,-(%sp)		| Fopen
+	trap #1
+	addq.l #8,%sp
+	tst.l %d0
+	rts
+SAYRD:	move.l %a4,-(%sp)		| d3 bytes to a4; equal: all came
+	move.l %d3,-(%sp)
+	move.w %d7,-(%sp)
+	move.w #0x3f,-(%sp)		| Fread
+	trap #1
+	lea 12(%sp),%sp
+	cmp.l %d3,%d0
+	rts
+SAYF:	.asciz "SPEECH.DAT"
+SAYF2:	.asciz "\\SPEECH.DAT"
+SAYT:	.asciz "\r\nLoading speech...\r\n"
+	.balign 2
+	.include "inflate.s"
+.endif
 | ---------------------------------------------------------------- quit
 EXIT:	move.w #0x2700,%sr
 	lea SSTK,%sp
@@ -495,11 +628,6 @@ LEVCPY:	move.w #511,%d0			| both pointers odd -> make even
 	move.l (%a0)+,(%a1)+
 	move.l (%a0)+,(%a1)+
 	dbra %d0,1b
-	rts
-SPEECH:	and.w #7,%d0
-	add.w #11,%d0
-	move.w %d0,SMPQ
-	move.w #30,SPKT			| speech is not cut off by effects
 	rts
 SFX:	tst.w SPKT
 	bne.s 9f
@@ -591,6 +719,8 @@ KEYSCAN: movem.l %d0-%d1/%a0-%a1,-(%sp)
 	rts
 	.include "video.s"
 	.include "lib.s"
+	.include "say.s"
+	.balign 2
 	.include "z80.s"
 	.balign 2
 .ifdef HUD

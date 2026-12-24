@@ -11,7 +11,7 @@ s=open('snap128.bin','rb').read()
 open('snap.bin','wb').write(s[:0x10000]);open('speech.bin','wb').write(s[0x10000:0x14000])
 open('levels.bin','wb').write(s[0x59ab:0x79ab]+s[0x16000:0x20000])
 P
-# record the original's bit-banged sound effects and speech as samples: name, entry point, A', D, E, level
+# record the original's bit-banged sound effects as samples: name, entry point, A', D, E, level
 while read -r n a; do ./snd smp/$n.raw $a > /dev/null; done <<'P'
 fx1 9a3 0 6 0
 fx2 9a3 0 a 0
@@ -24,11 +24,6 @@ fx8 a9b 0 78 78
 fx9 a9b 0 a0 f0
 fx10 a9b 0 c8 c8
 fx11 a9b 0 1 1
-sp1 b7e 1 0 0 115
-sp2 b7e 2 0 0 115
-sp3 b7e 3 0 0 115
-sp4 b7e 4 0 0 115
-sp5 b7e 5 0 0 115
 P
 sha256sum -c inputs.sha256
 echo "Tracing the original game (several minutes)..."; bash runs.sh
