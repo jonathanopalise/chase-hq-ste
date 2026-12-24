@@ -13,6 +13,12 @@ MAR='''
 .endif
 .endif
 	movem.l %a2-%a3,28(%a6)
+.ifdef NAT
+.ifndef NATS
+	jbsr NSEG		| ordinary segments: all lines in one go
+	jbne L4b68
+.endif
+.endif
 MARST:	clr.b 26(%a6)
 	move.b 8(%a6),%d0
 	cmp.b #0x55,%d0
@@ -89,6 +95,19 @@ MARST:	clr.b 26(%a6)
 	add.w %d4,%d0
 	movea.l %a0,%a3
 	adda.w %d0,%a3		| pages < 0x80
+.ifdef NAT
+.ifndef NATS
+	sf RLSTD		| road of the full width on a stretch without a fork: lanes are where the ready-made lines have them
+	tst.b LAZY
+	beq.s 1f
+	cmp.b #0x7a,'''+R(0x4a07)+'''
+	bne.s 1f
+	cmp.b #0x7e,'''+R(0x4a26)+'''
+	bne.s 1f
+	st RLSTD
+1:
+.endif
+.endif
 	movea.l %d2,%a1
 	move.b '''+R(0x49f6)+''',(%a6)
 	move.w (%a6),%d0
@@ -375,6 +394,13 @@ spr(0x2a13,0x2a0e,0x2a19,19,0x2ab6,0,1)
 spr(0x2af1,0x2aec,0x2af7,19,0x2b8b,1,1)
 # ---------------------------------------------------------------- curve tables 3ffb
 ov(0x3ffb,'''	scs %d4
+.ifndef LFULL
+	cmp.b #0x30,%d0
+	bne.s 9f		| the part behind a fork: all of it
+	jbsr LANES
+	jbra 8f
+9:
+.endif
 	move.w %d0,%d1
 	and.w #255,%d1
 	lea 0x7a00-0x8000(%a5),%a0
@@ -407,7 +433,7 @@ ov(0x3ffb,'''	scs %d4
 	move.w %d3,0x100(%a0)
 	addq.l #2,%a0
 	dbra %d1,1b
-	moveq #0,%d0''',next=(0x4028,),use={'A','C'},de={'A','B','D','E','H','L','Z','S','P',"B'","C'","D'","E'","H'","L'"})
+8:	moveq #0,%d0''',next=(0x4028,),use={'A','C'},de={'A','B','D','E','H','L','Z','S','P',"B'","C'","D'","E'","H'","L'"})
 # ---------------------------------------------------------------- hill backdrop 4d11
 ov(0x4d11,'''	movem.l %a2-%a3,28(%a6)
 '''+wd(0x4d1e,'%d4')+'''
@@ -571,13 +597,16 @@ ov(0x4d4f,'''	move.b {BC},(%a6)
 	move.w %a4,{HL}
 .endif''',next=(0x4d6a,),use={'C','B','D','E','H','L'},de={'A','Z','S','P'})
 # ---------------------------------------------------------------- edge interpolation 51d9
-ov(0x51d9,'''	move.w {BC},(%a6)
+ov(0x51d9,'''	| points of one road edge, a line at a time: like the original's, but x is kept with its bytes the way round they are stored
+	move.w {BC},(%a6)
 	moveq #0,%d0
 	move.b (%a6),%d0
 	subq.b #1,%d0
 	move.w %d0,24(%a6)
 	move.w {BC'},(%a6)
 	move.b (%a6),{BC}	| running remainder (was B')
+	clr.b 1(%a6)
+	rol.w #8,{DE'}
 1:	move.b {BC},%d0
 	subq.b #2,%d0
 	add.b (%a3)+,%d0
@@ -586,60 +615,114 @@ ov(0x51d9,'''	move.w {BC},(%a6)
 	addq.b #2,%d0
 	move.b %d0,0x4b(%a3)
 	sub.b {BC},%d0
-	move.b %d0,{BC}		| n
-	moveq #1,%d4
-	move.b 0x1f(%a3),{HL}
-	bpl.s 2f
-	neg.b {HL}
-	moveq #-1,%d4
-2:	move.w %d4,{HL'}	| +-1
-	and.w #255,{BC}
-	and.w #255,{HL}
-	move.w {BC},{BC'}
+	and.w #255,%d0
+	move.w %d0,{BC}		| n
+	move.w %d0,{BC'}
 	subq.b #1,{BC'}
-	and.w #255,{BC'}
-	cmp.w {HL},{BC}
-	bcs.s 5f
-	move.b {BC},%d0
-	lsr.b #1,%d0
-3:	add.b {HL},%d0
-	cmp.b {BC},%d0
-	bcs.s 4f
-	sub.b {BC},%d0
-	add.w {HL'},{DE'}
-4:	move.w {DE'},%d4
-	rol.w #8,%d4
-	move.w %d4,-(%a4)
-	dbra {BC'},3b
+	move.b 0x1f(%a3),%d4	| dx
+	beq.w 20f
+	bmi.w 30f
+	ext.w %d4
+	move.w %d4,{HL}
+	cmp.w %d4,{BC}
+	bcs.w 5f
+	lsr.w #1,%d0
+	sub.w {BC},%d0
+2:	add.w %d4,%d0		| to the right, at most one a line
+	bmi.s 3f
+	sub.w {BC},%d0
+	add.w #256,{DE'}
+	bcc.s 3f
+	addq.b #1,{DE'}
+3:	move.w {DE'},-(%a4)
+	dbra {BC'},2b
+	bra.s 4f
+30:	neg.b %d4
+	ext.w %d4		| (-128 stays negative: as the original, taken as 128)
+	and.w #255,%d4
+	move.w %d4,{HL}
+	cmp.w %d4,{BC}
+	bcs.w 50f
+	lsr.w #1,%d0
+	sub.w {BC},%d0
+2:	add.w %d4,%d0		| to the left
+	bmi.s 3f
+	sub.w {BC},%d0
+	sub.w #256,{DE'}
+	bcc.s 3f
+	subq.b #1,{DE'}
+3:	move.w {DE'},-(%a4)
+	dbra {BC'},2b
+4:	add.w {BC},%d0
 	cmp.b {HL},%d0
 	scc 22(%a6)
-	bra.s 8f
-5:	| dx > n : several steps per line
-	tst.w {BC}
+	bra.w 8f
+20:	clr.w {HL}
+	lsr.w #1,%d0
+	btst #0,{BC'}		| straight: two lines at a time
+	bne.s 21f
+	move.w {DE'},-(%a4)
+	subq.w #1,{BC'}
+	bmi.s 22f
+21:	lsr.w #1,{BC'}
+	move.w {DE'},%d4
+	swap %d4
+	move.w {DE'},%d4
+2:	move.l %d4,-(%a4)
+	dbra {BC'},2b
+22:	st 22(%a6)
+	bra.w 8f
+50:	bsr.s 60f		| steep, to the left: q or q+1 a line
+9:	sub.w %a0,%d0
+	bcc.s 91f
+	add.w {BC},%d0
+	sub.w {HL'},{DE'}
+	bcs.s 92f
+	move.w {DE'},-(%a4)
+	dbra {BC'},9b
+	bra.s 93f
+91:	sub.w {DE},{DE'}
+	bcs.s 92f
+	move.w {DE'},-(%a4)
+	dbra {BC'},9b
+	bra.s 93f
+92:	subq.b #1,{DE'}
+	move.w {DE'},-(%a4)
+	dbra {BC'},9b
+93:	add.b {HL},%d0
+	scs 22(%a6)
+	bra.w 8f
+5:	bsr.s 60f		| to the right
+9:	sub.w %a0,%d0
+	bcc.s 91f
+	add.w {BC},%d0
+	add.w {HL'},{DE'}
+	bcs.s 92f
+	move.w {DE'},-(%a4)
+	dbra {BC'},9b
+	bra.s 93b
+91:	add.w {DE},{DE'}
+	bcs.s 92f
+	move.w {DE'},-(%a4)
+	dbra {BC'},9b
+	bra.s 93b
+92:	addq.b #1,{DE'}
+	move.w {DE'},-(%a4)
+	dbra {BC'},9b
+	bra.s 93b
+60:	tst.w {BC}
 	beq.s 11f
 	moveq #0,%d4
 	move.w {HL},%d4
-	divu {BC},%d4		| q , r
-	move.w %d4,{DE}		| q
-	swap %d4		| r
-	tst.w {HL'}
-	bpl.s 6f
-	neg.w {DE}
-6:	moveq #0,%d0
-	move.w %d4,20(%a6)
-9:	add.w {DE},{DE'}
-	cmp.w 20(%a6),%d0
-	bcc.s 10f
-	add.w {HL'},{DE'}
-	add.w {BC},%d0
-10:	sub.w 20(%a6),%d0
-	move.w {DE'},%d4
-	rol.w #8,%d4
-	move.w %d4,-(%a4)
-	dbra {BC'},9b
-	add.b {HL},%d0
-	scs 22(%a6)
-	bra.s 8f
+	divu {BC},%d4		| q, r
+	move.w %d4,{DE}
+	lsl.w #8,{DE}		| steps for x with its bytes swapped: they only touch its low byte, and carry
+	move.w {DE},{HL'}
+	add.w #256,{HL'}
+	swap %d4
+	movea.w %d4,%a0
+	moveq #0,%d0
+	rts
 11:	move.w #0x521e,TRAPINF
 	jmp TRAP
 7:	move.b #1,0x4b(%a3)
@@ -648,16 +731,25 @@ ov(0x51d9,'''	move.w {BC},(%a6)
 	addq.b #1,%d0
 12:	move.b %d0,{BC}
 	move.b 0x1f(%a3),%d0
-	ext.w %d0
-	add.w %d0,{DE'}
-	scs 22(%a6)
-	move.w {DE'},%d4
-	rol.w #8,%d4
-	move.w %d4,-(%a4)
+	bmi.s 14f
+	move.b %d0,(%a6)
+	add.w (%a6),{DE'}
+	bcc.s 15f
+	addq.b #1,{DE'}
+	bra.s 15f
+14:	neg.b %d0
+	move.b %d0,(%a6)
+	sub.w (%a6),{DE'}
+	bcc.s 16f
+	subq.b #1,{DE'}
+16:	eor.b #1,%ccr
+15:	scs 22(%a6)
+	move.w {DE'},-(%a4)
 	bra.s 13f
 8:	clr.b {BC}
 13:	subq.w #1,24(%a6)
 	bpl.w 1b
+	rol.w #8,{DE'}
 	move.b 22(%a6),%d4
 	add.b %d4,%d4''',next=(0x521a,),flags=1,use={'B',"B'","D'","E'",'IY'},de={'A','D','E','H','L','C','Z','S','P',"C'","H'","L'"})
 # ---------------------------------------------------------------- 8x8 double-height character 2344
@@ -839,3 +931,67 @@ ov(0x36b8,'''
 	move.b 3(%a2),%d0''',next=(0x36bb,0x36a3,0x36e0),use=ALLU,de={'A'})
 ov(0x0723,'\n	st LTTL			| the title screen: the light stands still\n	move.b '+R(0x1647)+',%d0',next=(0x0726,),use=ALLU,de={'A'})
 SKIP=[*range(0x1696,0x16a7),*range(0x16a9,0x16b5),0x1789,0x178a]+[0x4a45,0x4a46,0x4a7b,0x4a9d,0x4abf,0x4004,0x4011,0x401b,0x4020,0x5213,0x5222,0x4d21,0x4d22]+[9782, 9783, 9900, 9901, 9796, 9763, 9764, 10093, 10285, 10299, 10300, 10302, 10229, 10296, 10297, 10310, 10311, 10418, 10419, 10590, 10591, 10767, 10768, 10989, 10990, 9484, 9532, 12778, 12794, 14180, 14217, 14223, 14226]
+
+# ---------------------------------------------------------------- bends, 5146: 22 segments, multiplied instead of shifted and added
+for neg in(0,):
+    ov(0x5146,'''	move.w {BC},(%a6)
+	moveq #0,%d0
+	move.b (%a6),%d0
+	subq.w #1,%d0
+	move.w %d0,{HL'}
+	movea.l {DE},%a1
+	move.w %a2,{BC'}
+	tst.b '''+R(0x5147)+'''	| the other way round? (neg)
+	bne.s 2f
+'''+''.join('''%d:	movea.l {HL},%%a0
+	move.b (%%a0),%%d0
+	addq.b #1,{HL}
+%s	add.b %%d0,{BC'}
+	movea.l {BC'},%%a2
+	move.w (%%a2),%%d0
+	rol.w #8,%%d0
+	sub.w {DE'},%%d0
+	move.b (%%a3)+,%%d4
+	and.w #0xfc,%%d4
+	lsr.w #2,%%d4
+	mulu %%d4,%%d0
+	add.w #0x80,%%d0
+	lsr.w #8,%%d0
+	move.b %%d0,(%%a1)+
+	ext.w %%d0
+	add.w %%d0,{DE'}
+	dbra {HL'},%db
+%s'''%(k,x,k,y) for k,x,y in((1,'','	bra.s 3f\n'),(2,'	neg.b %d0\n','')))+'''3:	add.b #22,{DE}
+	and.w #255,{BC}''',next=(0x5192,),use={'B','C','D','E','H','L',"D'","E'",'IX','IY'},de={'A','B','E','L',"B'","C'","D'","E'","H'","L'",'Z','S','P','C_'})
+# hills, 528f (before the registers are swapped): 21 segments
+ov(0x528f,'''	move.w {BC},(%a6)
+	moveq #0,%d0
+	move.b (%a6),%d0
+	subq.w #1,%d0
+	move.w %d0,{HL}
+	movea.l {DE},%a1
+	move.w %a3,{DE'}
+1:	movea.l {HL'},%a0
+	moveq #0,%d4
+	move.b (%a0),%d4
+	add.b %d4,%d4
+	add.b (%a3),{BC'}
+	addq.b #1,{DE'}
+	movea.l {DE'},%a3
+	moveq #0,%d0
+	move.b {BC'},%d0
+	beq.s 3f
+	bpl.s 2f
+	neg.b %d4
+	or.w #0xff00,%d4
+	neg.b %d0
+	and.b #0x7f,%d0
+2:	add.w %d0,%d0
+	mulu %d4,%d0
+	lsr.w #8,%d0
+3:	add.b (%a0),%d0
+	move.b %d0,(%a1)+
+	addq.b #1,{HL'}
+	dbra {HL},1b
+	add.b #21,{DE}
+	and.w #255,{BC}''',next=(0x52da,),use={"C'","B'","D'","E'","H'","L'",'B','C','D','E','IY'},de={'A',"C'","D'","E'","L'",'B','E','H','L','Z','S','P','C_'})

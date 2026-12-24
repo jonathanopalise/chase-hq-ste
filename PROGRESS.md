@@ -132,6 +132,14 @@ in each displayed frame.
 If there are 33K to spare after the speech has been loaded, a third screen means that drawing never has to wait for the display (that wait
 was 3 to 4% of the time). Each screen has its own lists of what to wipe, which read-outs changed and which colours it needs. Test runs on
 stages 1 to 5 go from 12.4, 12.7, 9.7, 12.4 and 12.5 to 12.9, 13.2, 9.9, 12.9 and 12.9 frames a second.
+Working out the road's shape is now done by rewritten routines instead of the CPC's translated ones: bends (5146), edges (51d9), hills (528f)
+and the loop that goes up the road line by line (49f2, `NSEG` in nat.s), which does a whole stretch at a time. The places of the lane
+markings are only worked out for the lines that need them, that is where lanes come and go, at forks and at unusual widths (`LANES` and
+`LROWS` in lib.s); everywhere else the ready-made lines have them already. The numbers are the CPC's own: the exactness check passes on
+all five stages with every lane place computed (`LFULL`), and again with junk in the ones that are left out (`POISON`). The new line loop
+was also run beside the old one on all five stages (about 120,000 stretches of road): same pixels, same colours, same state afterwards.
+Stage 1 went from 665,000 to 610,000 processor cycles a picture. Test runs on stages 1 to 5 went from 12.9, 13.2, 9.9, 12.9 and 12.9 to
+14.4, 14.6, 11.0, 14.2 and 14.4 frames a second with three screens. With two, stage 1 went from 12.4 to 13.5 and stage 3 from 9.7 to 10.4.
 Copying the solid parts of sprites without their masks was looked into and dropped: 0.3 to 1% at best.
 
 The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.

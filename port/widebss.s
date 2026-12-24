@@ -97,6 +97,10 @@ NDRV:	.space 2
 NCLR:	.space 2
 NYMIN:	.space 2
 NCLRY:	.space 2
+LAZY:	.space 2
+RLSTD:	.space 2
+RLNEXT:	.space 2
+RLD2:	.space 2
 NY:	.space 2
 NCNT:	.space 2
 NBGOK:	.space 2

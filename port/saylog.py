@@ -18,6 +18,6 @@ for v,n in out:
     if n=='-':continue
     i=SAY.index(n);o,m=struct.unpack('>II',B[8*i:8*i+8]) if 0 else (int.from_bytes(B[8*i:8*i+4],'big'),int.from_bytes(B[8*i+4:8*i+8],'big'))
     s=np.frombuffer(B[320+o:320+o+m],np.int8).astype(float);q=np.interp(np.arange(int(m*r/R)-2)*R/r,np.arange(m),s)
-    a=max(0,int((v/50.05-.3)*r));g=X[a:a+len(q)+int(.8*r)];k=1<<int(np.ceil(np.log2(len(g)+len(q))))
+    a=max(0,int((v/50.05-.7)*r));g=X[a:a+len(q)+int(1.2*r)];k=1<<int(np.ceil(np.log2(len(g)+len(q))))
     cc=np.fft.irfft(np.fft.rfft(g,k)*np.conj(np.fft.rfft(q,k)),k)[:max(1,len(g)-len(q))];j=int(np.argmax(np.abs(cc)))
     z=g[j:j+len(q)];q=q[:len(z)];co=np.corrcoef(z,q)[0,1] if len(z)>100 else 0;print('%d %s match %.2f at %+.2fs'%(v,n,co,(a+j)/r-v/50.05),end=' | ')

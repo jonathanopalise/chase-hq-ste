@@ -95,6 +95,18 @@ PRES1:	addq.l #1,FLIPS
 	bra.s 4f
 3:
 .endif
+.ifdef POISON				| (lane tables: not kept up)
+	move.w %a0,%d3
+	sub.w #0x7b30,%d3
+	cmp.w #0x7cb0-0x7b30,%d3
+	bcs.s 31f
+	sub.w #0x7d00-0x7b30,%d3
+	cmp.w #0x100,%d3
+	bcc.s 32f
+31:	lea 16(%a0),%a0
+	jbra 4f
+32:
+.endif
 	add.l (%a0)+,%d1
 	rol.l #1,%d1
 	add.l (%a0)+,%d1
