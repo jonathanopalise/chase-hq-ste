@@ -5,7 +5,7 @@ g=lambda n:base+G[n]
 env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',HOME=os.getcwd())
 open('sr.ini','w').write('r sr=$2700\n')
 open('a.ini','w').write('savebin u.bin $%x $%x\ne CycleCounter\n'%(base,G['BSSEND']))
-open('b.ini','w').write('savebin v.bin $200000 $a0000\nm $%x 4\nm $%x 336\ne CycleCounter\nquit 0\n'%(g('SPLD'),g('SPTAB')))
+open('b.ini','w').write('savebin v.bin $200002 $a0000\nm $%x 4\nm $%x 336\ne CycleCounter\nquit 0\n'%(g('SPLD'),g('SPTAB')))
 open('c.ini','w').write('e CycleCounter\n')
 open('l.ini','w').write('b pc = $%x :once :trace :file sr.ini\nb pc = $%x :once :trace :file c.ini\nb pc = $%x :once :trace :file a.ini\nb pc = $%x :once :trace :file c.ini\nb pc = $%x :once :trace :file b.ini\n'%(W['start'],base,g('SAYLD'),g('INFLATE'),g('ISSTE')+4))
 subprocess.run(['timeout','100','hatari','--tos','none','--machine','ste','--memsize','4','--sound','off','--fast-forward','on','--frameskips','50','--confirm-quit','off','--joy1','none','--parse','l.ini','W.PRG'],env=env,stdin=subprocess.DEVNULL,stdout=open('l.log','w'),stderr=subprocess.STDOUT)

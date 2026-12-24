@@ -3,7 +3,7 @@ def p(*l):o.extend(l)
 p('| CPC mode 0 screen -> ST low res, 2 bytes at a time through a small table, see OTAB')
 p('PRESENT:','.ifdef NAT','	tst.b NDRV','	beq.s 1f','	move.l #NEND,NVEC','	trap #3','	rts','1:	jbsr NOLD','.endif','	movem.l %d0-%d7/%a0-%a6,-(%sp)','	| the previous frame must be on display before its predecessor is overwritten','.ifdef DEMO','	tst.l PEND','	beq.s 1f','	addq.l #1,STALLS','	move.w VBLC,%d0','.endif','1:	tst.l PEND','	bne.s 1b',
 '	jbsr HUDUP','	clr.b SKYF','	clr.w CSTKN',
-'	lea SBT+1024,%a2','	lea LINE0,%a4','	move.l SCR0,%d0','	tst.w CUR','	beq.s 2f','	lea LINE1,%a4','	move.l SCR1,%d0',
+'	lea SBT+1024,%a2','	lea LINE0,%a4','	move.w CUR,%d0','	lsl.w #8,%d0','	lsl.w #2,%d0','	adda.w %d0,%a4','	move.w CUR,%d0','	lsl.w #2,%d0','	lea SCR0,%a1','	move.l (%a1,%d0.w),%d0',
 '2:	move.l %d0,BACK','	movea.l %d0,%a1','	jbsr HUDBR')
 # ---- playfield, 320 pixels: 2 strip groups + 16 centre groups + 2 strip groups per line
 p('	| playfield','	lea WS,%a3','	movea.l RAMB,%a0','	moveq #0,%d0','	move.b 0x1645-0x8000(%a5),%d0','	lsl.w #8,%d0','	adda.l %d0,%a0','	lea 8*64(%a0),%a0','	tst.b WDRAW','	bne.s 2f',
@@ -31,7 +31,7 @@ for g in range(1,20):
 p('	bra.w GNEXT')
 for g in range(1,20):p('GH%d:	move.l -8(%%a1),%%d4'%g,'	move.l -4(%a1),%d5','	bra.w GS%d'%g)
 p('GNEXT:	addq.l #8,%a4','	lea 0x800-64(%a0),%a0','	dbra %d6,GLINE','	lea -0x3fc0(%a0),%a0','	dbra %d7,GROW')
-p('	| ask the VBL to flip','	move.l BACK,PEND','	eor.w #1,CUR','	addq.l #1,FLIPS','PRESX:	movem.l (%sp)+,%d0-%d7/%a0-%a6','	rts')
+p('	| ask the VBL to flip','	move.l BACK,PEND','	NXCUR','	addq.l #1,FLIPS','PRESX:	movem.l (%sp)+,%d0-%d7/%a0-%a6','	rts')
 src='\n'.join(o)+'\n'
 src=src.replace('lea -0x3fc0(%a0),%a0','lea 64-0x4000(%a0),%a0')
 open('st/video.s','w').write(src)
@@ -58,7 +58,7 @@ t.append('NMIX:	.dc.w '+','.join('0x%x'%S(*[(a+b+1)//2 for a,b in zip(C[P2(v)[0]
 N=[0,14,2,3,4,5,6,7,8,9,15,12];t.append('NPAL:	.dc.w '+','.join('0x%x'%S(*C[k]) for k in N))
 O=[0,14,2,3,4,5,6,7,8,9,13,12];t.append('NPALO:	.dc.w '+','.join(['0x%x'%S(*C[k]) for k in O]+['0xff0','0xf00','0xfc3','0x%x'%S(*C[15])]))
 open('st/tables.s','w').write('\n'.join(t)+'\n')
-bss=[('POOL2',65536),('OLDSSP',4),('SPLD',4),('SPTAB',320),('SAVE',80),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('RAMB',4),('NARN',28),('NARP',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('SMPQ',2),('SPKT',2),('SAYN',4),('SAYP',4),('SAYB',2),('SPMODE',2),('SPRND',2),('YMD',2),('YMS',6),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('LINE0',1024),('LINE1',1024),('BSS1',0),('SCRBUF',32000+256),('',2048),('SSTK',0),('',1024),('USTK',4)]
+bss=[('POOL2',65536),('OLDSSP',4),('SPLD',4),('SPTAB',320),('SCR2A',4),('SAVE',80),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('SCR2',4),('SHOWN',4),('RAMB',4),('NARN',28),('NARP',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('NSCN',2),('SMPQ',2),('SPKT',2),('SAYN',4),('SAYP',4),('SAYB',2),('SPMODE',2),('SPRND',2),('YMD',2),('YMS',6),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('LINE0',1024),('LINE1',1024),('LINE2',1024),('BSS1',0),('SCRBUF',32000+256),('',2048),('SSTK',0),('',1024),('USTK',4)]
 q=['\t.bss','\t.balign 4'];off=0
 for n,l in bss:
     if n:q.append(n+':')

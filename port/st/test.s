@@ -163,6 +163,7 @@ SPMODE:	.word 0
 SPRND:	.word 0
 VBLC:	.word 0
 CUR:	.word 0
+NSCN:	.word 2
 SNAP:	.incbin "../snap.bin"
 KEYS:	.incbin "keys.bin"
 KEYEND:	.balign 4

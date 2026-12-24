@@ -8,7 +8,7 @@ open('sr.ini','w').write('r sr=$2700\n')
 d='b pc = $%x :once :trace :file sr.ini\nb pc = $%x :once :trace :file fin.ini\nb pc = $%x :once :file bad.ini\nb pc = $%x :once :file bad.ini\n'%(W['start'],W['FIN2'],W['BADEX'],g('TRAP'))
 open('fin.ini','w').write('r\nm $%x 2\nm $ff8240 32\nm $70 4\nm $118 4\nm $fffffa07 16\nquit 0\n'%W['CALLS']);open('bad.ini','w').write('r\nm $%x 8\nquit 1\n'%g('TRAPINF'))
 for v in shots:
-    open('s%s.ini'%v,'w').write('savebin r%s.bin 0 $1c0000\nm $ff8200 16\nm $ff8240 32\nm $%x 4\nm $ff8900 34\nm $%x 12\n'%(v,g('FLIPS'),g('KMAT')))
+    open('s%s.ini'%v,'w').write('savebin r%s.bin 0 $2a0000\nm $ff8200 16\nm $ff8240 32\nm $%x 4\nm $ff8900 34\nm $%x 12\n'%(v,g('FLIPS'),g('KMAT')))
     d+='b VBL = %s :once :trace :file s%s.ini\n'%(v,v)
 open('s%s.ini'%shots[-1],'a').write('' if name=='quit' else 'quit 0\n')
 # key events: patch via debugger-triggered shell is slow; use event commands inside debugger files

@@ -2,7 +2,7 @@
 | read-outs. The top SKL lines have a layer of their own over the sky: NHM = see-through pixels, NHC = colours (four
 | planes, laid out as on the screen), NHG = which 16-pixel groups hold anything. See-through pixels have the sky's colour 5 in
 | NHC, so that a changed group can go to the screen in one blit. It is only written where a character
-| changes, and each change is put on a list for either screen (HQ0, HQ1: place in the layer, lines; HQN = how many). The glyphs come from mkhud.py.
+| changes, and each change is put on a list for each screen (HQ0, HQ1, HQ2: place in the layer, lines; HQN = how many). The glyphs come from mkhud.py.
 | Colours 12, 13, 14 belong to the road, but not above the horizon: there they are yellow, red and orange
 | ---------------------------------------------------------------------------
 SKL = 72
@@ -18,6 +18,7 @@ HINIT:	lea HVARS,%a0
 	dbra %d0,1b
 	st HALL0
 	st HALL0+2
+	st HALL0+4
 	moveq #-1,%d0
 	move.w %d0,HDST
 	move.w %d0,HTME
@@ -146,7 +147,7 @@ HCEL:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	dbra %d2,2b
 	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
-| a change goes on both lists: column d0, line d1, d2 lines
+| a change goes on every screen's list: column d0, line d1, d2 lines
 HQMAX = 40
 HPUSH:	movem.l %d0-%d3/%a0-%a1,-(%sp)
 	lsr.w #1,%d0
@@ -157,7 +158,8 @@ HPUSH:	movem.l %d0-%d3/%a0-%a1,-(%sp)
 	move.w %d2,%d1			| place, lines
 	lea HQ0,%a0
 	lea HQN0,%a1
-	moveq #1,%d3
+	move.w NSCN,%d3
+	subq.w #1,%d3
 1:	move.w (%a1),%d0
 	jbeq 2f
 	cmp.w #HQMAX,%d0
@@ -199,10 +201,11 @@ HQDO:	movem.l %d0-%d4/%d6/%a0/%a2-%a5,-(%sp)
 | this screen's list: -> a5, d4 = entries; d5.b and the flags: everything? d6 changed. The list is empty afterwards
 HQLST:	lea HQ0,%a5
 	lea HQN0,%a4
-	tst.w CUR
-	beq.s 1f
-	lea HQ1-HQ0(%a5),%a5
-	addq.l #2,%a4
+	move.w CUR,%d4
+	add.w %d4,%d4
+	adda.w %d4,%a4
+	mulu #(HQ1-HQ0)/2,%d4
+	adda.w %d4,%a5
 1:	move.w (%a4),%d4
 	clr.w (%a4)
 	move.b HALL0-HQN0(%a4),%d6

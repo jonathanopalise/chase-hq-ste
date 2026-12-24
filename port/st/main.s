@@ -55,9 +55,23 @@ MSGSTE:	.ascii "\033EThis program needs an Atari STE.\r\n\r\nPress a key.\r\n\0"
 	.balign 2
 ISSTE:
 	bsr SAYLD
+	move.l #32000+256,-(%sp)
+	move.w #0x48,-(%sp)		| Malloc
+	trap #1
+	addq.l #6,%sp
+	tst.l %d0
+	bgt.s 1f
+	move.l #-255,%d0
+1:	add.l #255,%d0
+	clr.b %d0
+	move.l %d0,SCR2A
 .endif
 .ifdef BARE
 	clr.l SPLD
+	clr.l SCR2A
+.ifdef TRIP
+	move.l #0xf0000,SCR2A
+.endif
 .ifdef SAYTEST				| (the debugger puts the unpacked samples there, with the table in front)
 	move.l #0x200000,SPLD
 	lea 0x200000-320,%a0
@@ -149,6 +163,17 @@ ISSTE:
 	move.l #SCRBUF+0xff,%d0
 	clr.b %d0
 	move.l %d0,SCR0
+	move.l %d0,SHOWN
+	move.w #2,NSCN
+	move.l SCR2A,%d1		| a third screen, if there was memory for it: no waiting for a free one
+	beq.s 1f
+	move.l %d1,SCR2
+	addq.w #1,NSCN
+	movea.l %d1,%a0
+	move.w #7999,%d1
+2:	clr.l (%a0)+
+	dbra %d1,2b
+1:
 	movea.l %d0,%a0
 	movea.l SCR1,%a1
 	move.w #7999,%d0
@@ -275,6 +300,7 @@ VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	cmp.b #3,PTRY			| never wait for ever
 	bcs.s 1f
 3:	clr.b PTRY
+	move.l %d0,SHOWN
 	clr.l PEND
 	jbsr NVBL
 1:	jbsr NVBT
@@ -370,11 +396,8 @@ VIDCNT:	moveq #0,%d1
 | Only between the VBL and the end of the picture: outside it the fetch might come between the two bytes, showing garbage for
 | a frame, so there it is left to the VBL. d1,d2 used
 FLIPNOW: bsr VIDCNT
-	move.l SCR0,%d2
-	cmp.l %d0,%d2
-	bne.s 1f
-	move.l SCR1,%d2
-1:	sub.l %d2,%d1			| how far into the screen on display
+	move.l SHOWN,%d2
+sub.l %d2,%d1			| how far into the screen on display
 	bcs.s 9f
 	bne.s 2f
 	move.l NBCUR,%d2		| at its start: fine from the VBL to the first Timer B

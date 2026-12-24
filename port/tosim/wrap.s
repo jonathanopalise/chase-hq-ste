@@ -93,9 +93,11 @@ TRAP1:	move.w (%sp),%d0
 	bne.s 1f
 	move.l (%a0),%d1
 	moveq #0,%d0
-	cmp.l #MFREE,%d1
+	cmp.l MLEFT,%d1
 	bhi JNK
-	move.l #0x200000,%d0
+	sub.l %d1,MLEFT
+	move.l MNEXT,%d0
+	add.l %d1,MNEXT
 	bra JNK
 1:	cmp.w #0x3d,%d0			| Fopen: any name (counted)
 	bne.s 1f
@@ -163,6 +165,8 @@ NOVBL:	rte
 CALLS:	.word 0
 OPENS:	.word 0
 SPOS:	.long 0
+MLEFT:	.long MFREE
+MNEXT:	.long 0x200002
 JAR:	.long 0x5f435055,0,0x5f4d4348,0x00010000,0,16
 	.balign 4
 	.org 0x17000			| Hatari writes 8 bytes at $17ff8 before we start

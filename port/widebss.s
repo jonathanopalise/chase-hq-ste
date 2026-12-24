@@ -56,10 +56,11 @@ HDST:	.space 2
 HTME:	.space 2
 HSPE:	.space 2
 HPTS:	.space 2
-HQN0:	.space 4
-HALL0:	.space 4
+HQN0:	.space 6
+HALL0:	.space 6
 HQ0:	.space 160
 HQ1:	.space 160
+HQ2:	.space 160
 HVEND:
 TSD:	.space 288
 .ifdef NAT
@@ -155,11 +156,13 @@ NRMAX = 250
 | buffer record: valid, sky colour, sky lines.w, first ground line.w, -, rectangles: count.w, then column, words, line, lines
 NBUF0:	.space 8+2+NRMAX*4+2
 NBUF1:	.space 8+2+NRMAX*4+2
+NBUF2:	.space 8+2+NRMAX*4+2
 	.balign 4
 NVEND:
 NKEY:	.space 512
 NBND0:	.space 2100
 NBND1:	.space 2100
+NBND2:	.space 2100
 NTB:	.space 1024
 NTM:	.space 256
 NHM:	.space 2880

@@ -2,7 +2,7 @@
 # shot.sh outdir script polls seed "vbl list" env...   bare demo build with recorded keys; dump RAM at VBLs
 O=$1;S=$2;P=$3;R=$4;V=$5;shift 5; cd "$(dirname "$0")"; rm -rf $O; mkdir $O; cp st/*.s st/*.py st/*.ld $O/
 env "$@" KEYS=$O/keys.bin CKS=/tmp/cks INITRAM=$O/init.bin ./trace2 snap.bin /tmp/rt$O $S $P $R | tail -1
-cd $O; sed -i 's#"[^"]*snap[ste]*.bin"#"init.bin"#' main.s; python3 mkp.py main.s T.PRG --defsym BARE=1 --defsym DEMO=1 2>&1 | grep text
+cd $O; sed -i 's#"[^"]*snap[ste]*.bin"#"init.bin"#' main.s; python3 mkp.py main.s T.PRG --defsym BARE=1 --defsym DEMO=1 $TR 2>&1 | grep text
 m68k-linux-gnu-ld -Ttext 0x1100 -e 0 -T prg.ld --defsym BASE=0x1100 -o t.elf m.o 2>/dev/null; m68k-linux-gnu-nm t.elf | sort > t.sym
 sy(){ awk -v s=$1 '$3==s{print $1}' t.sym; }
 printf 'r sr=$2700\n' > sr.ini; printf "b pc = \$$(sy start) :once :trace :file sr.ini\nb pc = \$$(sy TRAP) :once :file tr.ini\n" > dbg.ini
@@ -29,7 +29,7 @@ for b in blk[1:]:
     ram=open('r%s.bin'%v,'rb').read();sy={l.split()[2]:int(l.split()[0],16) for l in open('t.sym') if len(l.split())==3}
     lp=[pal]*200
     if 'NBCUR' in sy:
-        L4=lambda a:int.from_bytes(ram[a:a+4],'big');q=L4(sy['NBCUR']);q=q and (sy['NBND0'] if base==L4(sy['SCR0']) else sy['NBND1']);W2=lambda a:ram[a]<<8|ram[a+1]
+        L4=lambda a:int.from_bytes(ram[a:a+4],'big');q=L4(sy['NBCUR']);q=q and sy['NBND%d'%[L4(sy['SCR%d'%k]) for k in(0,1,2) if 'SCR%d'%k in sy].index(base)];W2=lambda a:ram[a]<<8|ram[a+1]
         if q:
             y=0;cur=list(pal);z=W2(sy['NPALP']+10);cur[5]=tuple((((z>>k&7)<<1)|(z>>k+3&1))*17 for k in(8,4,0))
             

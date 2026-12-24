@@ -106,7 +106,7 @@ and the road's below the horizon. Stage 1 went from 10.3 to 9.9 frames a second 
 
 The five cars to chase are drawn from a supplied sheet, matched to the stages by what the briefings call them. The traffic (two kinds a
 stage) is the same cars repainted: the light and shade of the paint is carried over to three colours the stage's palette already has,
-so traffic costs no colours. The game's own smoke, flames and arrow still go on top of the car being chased. The program needs 805K.
+so traffic costs no colours. The game's own smoke, flames and arrow still go on top of the car being chased. The program needs 810K.
 
 ## Where the time goes
 
@@ -128,6 +128,11 @@ about 99% of them; forks and lanes on the move still go through the old code. Ma
 put them. Test runs on stages 1 to 5 went from 11.4, 11.7, 9.3, 11.5 and 11.5 to 12.4, 12.7, 9.7, 12.4 and 12.5 frames a second.
 The blitter now being busy more often, colour changes that land part of the way along a line went from about two to between two and three
 in each displayed frame.
+
+If there are 33K to spare after the speech has been loaded, a third screen means that drawing never has to wait for the display (that wait
+was 3 to 4% of the time). Each screen has its own lists of what to wipe, which read-outs changed and which colours it needs. Test runs on
+stages 1 to 5 go from 12.4, 12.7, 9.7, 12.4 and 12.5 to 12.9, 13.2, 9.9, 12.9 and 12.9 frames a second.
+Copying the solid parts of sprites without their masks was looked into and dropped: 0.3 to 1% at best.
 
 The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.
 On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.

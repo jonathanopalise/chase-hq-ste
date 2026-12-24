@@ -67,6 +67,7 @@ NSTAGE:	movem.l %d0-%d5/%a0-%a3,-(%sp)
 	jbsr NCARM
 	clr.b NBUF0			| everything on both screens has to be drawn again
 	clr.b NBUF1
+	clr.b NBUF2
 	jbsr NFLUSH
 9:	movem.l (%sp)+,%d0-%d5/%a0-%a3
 	rts
@@ -214,20 +215,24 @@ NMARK1:	add.w %d0,%d1
 	rts
 | ---------------------------------------------------------------- start of a frame
 NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
+	cmp.w #3,NSCN			| with a third screen there is always a free one
+	beq.s 11f
 1:	tst.l PEND			| the buffer must be off the screen
 	jbne 1b
+11:
 	st NDRV
 	st SKYF
 	clr.w NHZN
 	clr.b NSKV
 	move.w CUR,%d0
-	move.l SCR0,%d1
+	move.w %d0,%d1
+	lsl.w #2,%d1
+	lea SCR0,%a4
+	move.l (%a4,%d1.w),%d1
+	mulu #NBUF1-NBUF0,%d0
 	lea NBUF0,%a4
-	tst.w %d0
-	jbeq 2f
-	move.l SCR1,%d1
-	lea NBUF1,%a4
-2:	move.l %d1,NSCR
+	adda.w %d0,%a4
+	move.l %d1,NSCR
 	move.l %a4,NBUF
 	st 6(%a4)			| holds a picture of the road, whatever NSTAGE says later
 	lea 8(%a4),%a0
@@ -1976,11 +1981,11 @@ NEND:	| read-outs over anything that was touched
 	move.w (%a0),NLMT0
 	move.l NHUDC(%pc),NLTOP		| 12 to 15: the read-outs' at first
 	move.l NHUDC+4(%pc),NLTOP+4
+	move.w CUR,%d0
+	mulu #NBND1-NBND0,%d0
 	lea NBND0,%a0
-	tst.w CUR
-	jbeq 1f
-	lea NBND1,%a0
-1:	move.l %a0,NBNEW
+	adda.w %d0,%a0
+	move.l %a0,NBNEW
 	lea 28(%a0),%a0
 	moveq #0,%d6			| line of the last change
 	move.w NYMIN,%d0
@@ -2110,13 +2115,15 @@ NEND:	| read-outs over anything that was touched
 	lea ST,%a6
 	move.l 0x34(%sp),%a5
 	| ask the VBL to flip
+1:	tst.l PEND			| with three screens the last picture may still be in the queue
+	bne.s 1b
 	move.l NBNEW,NBPEND
 	jbsr NFADE
 	clr.b NDRV
 	clr.b SKYF
 	clr.w CSTKN
 	clr.b WDRAW
-	eor.w #1,CUR
+	NXCUR
 	addq.l #1,FLIPS
 	move.l NSCR,%d0
 	move.l %d0,PEND
@@ -2305,13 +2312,15 @@ TIMB:	move.l %a0,-(%sp)
 | ---- before the CPC-format converter draws into a buffer that held a native picture
 NOLD:	jbsr LRESET			| a briefing: the next picture of the road starts a stage
 	movem.l %d0-%d1/%a0-%a1,-(%sp)
+	move.w CUR,%d0
+	move.w %d0,%d1
+	mulu #NBUF1-NBUF0,%d0
 	lea NBUF0,%a0
+	adda.w %d0,%a0
+	mulu #LINE1-LINE0,%d1
 	lea LINE0,%a1
-	tst.w CUR
-	beq.s 1f
-	lea NBUF1,%a0
-	lea LINE1,%a1
-1:	tst.b 6(%a0)
+	adda.w %d1,%a1
+	tst.b 6(%a0)
 	beq.s 9f
 	clr.b 6(%a0)
 	clr.b (%a0)
@@ -2320,6 +2329,7 @@ NOLD:	jbsr LRESET			| a briefing: the next picture of the road starts a stage
 	dbra %d0,2b
 	st HALL0
 	st HALL0+2
+	st HALL0+4
 9:	movem.l (%sp)+,%d0-%d1/%a0-%a1
 	rts
 
