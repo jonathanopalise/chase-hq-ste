@@ -1370,24 +1370,11 @@ NBGMK:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 	dbra %d7,1b
 	movem.l (%sp)+,%d0-%d7/%a0-%a4
 	rts
-| the game's wrapped offset (d3, a step is four pixels, 22 of them) -> d4 = left edge of the screen in the backdrop
-NBGHD:	move.w %d3,%d4
-	sub.w NBO,%d4
-	move.w %d3,NBO
-	cmp.w #11,%d4
-	jble 1f
-	sub.w #22,%d4
-1:	cmp.w #-11,%d4
-	jbge 1f
-	add.w #22,%d4
-1:	lsl.w #2,%d4
-	add.w NBX,%d4
-	jbpl 1f
-	add.w #BGW,%d4
-1:	cmp.w #BGW,%d4
-	jblt 1f
-	sub.w #BGW,%d4
-1:	move.w %d4,NBX
+| -> d4 = left edge of the screen in the backdrop, from its own place in thirds of a pixel (NBX, moved by 3e46 in hot.py)
+NBGHD:	moveq #0,%d4
+	move.w NBX,%d4
+	divu #3,%d4
+	ext.l %d4
 	sub.w #32,%d4			| the game's window starts 32 pixels in
 	jbpl 1f
 	add.w #BGW,%d4
@@ -1473,10 +1460,6 @@ NBGTL:	tst.b NBGOK
 	jbne 9f
 	movem.l %d2-%d4/%a4,-(%sp)
 	move.w %d1,-(%sp)
-	moveq #22,%d3
-	moveq #0,%d0
-	move.b 0x4cc4-0x8000(%a5),%d0
-	sub.w %d0,%d3
 	jbsr NBGHD			| d4 = column
 	move.w (%sp)+,%d1
 	moveq #0,%d2

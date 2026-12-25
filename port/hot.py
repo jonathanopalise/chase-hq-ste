@@ -357,6 +357,30 @@ def road_writes(out):
         if m and int(m[1])+0x8000 in RLSRC:o.append('\tsf RLCV-ST(%a6)');n.add(int(m[1])+0x8000)
     assert n==set(RLSRC),[hex(x) for x in set(RLSRC)-n]
     return o
+# hills in a bend: the original moves them a byte (4 pixels) or two every 1 to 4 pictures. B = pictures, C = bytes. The STE's backdrop
+# goes the same way at the same speed, but some of it in every picture: 12*C/B thirds of a pixel
+ov(0x3e46,"""	move.w %d1,(%a6)
+	moveq #0,%d4
+	move.b (%a6),%d4
+	lea 9f(%pc),%a0
+	move.b (%a0,%d4.w),%d4
+	cmp.b #2,%d1
+	bne.s 1f
+	add.w %d4,%d4
+1:	tst.b """+R(0x1790)+"""
+	bpl.s 2f
+	neg.w %d4
+2:	add.w NBX,%d4
+	bpl.s 3f
+	add.w #768*3,%d4
+3:	cmp.w #768*3,%d4
+	bcs.s 4f
+	sub.w #768*3,%d4
+4:	move.w %d4,NBX
+	move.w #0x1792,%d3
+	bra.s 8f
+9:	.byte 0,12,6,4,3,0
+8:""",next=(0x3e49,),use={'B','C'},de={'H','L'})
 # from the end of one stretch to the next (the original instructions, without the detours)
 ov(0x4b68,"""	eor.b #1,"""+R(0x4b69)+"""
 	bne.s 1f

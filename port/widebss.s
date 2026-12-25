@@ -107,7 +107,6 @@ NBGH:	.space 2
 NBGS:	.space 2
 NBGA:	.space 4
 NBGX:	.space 8
-NBO:	.space 2
 NBX:	.space 2
 NS_X:	.space 2
 NS_B:	.space 2

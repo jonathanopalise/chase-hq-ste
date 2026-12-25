@@ -250,6 +250,12 @@ The French texts, the language keys on the title screen and the code choosing be
 The exactness check had not been building since the HUD rewrite (a missing variable), and its script did not make that clear.
 Both are fixed, and all five stages pass again.
 
+### Backdrop moves by single pixels
+
+In a bend the original waits 1 to 4 pictures and then moves its hills by one byte (4 pixels) or two. The STE's backdrop followed those steps. It
+now has its own place in thirds of a pixel, moved at `3e46` (`hot.py`) in every picture by its share of the same speed: 1, 1 1/3, 2, 4 or 8 pixels
+a picture. The game's own counter is as before. `bgtrace.sh` compares both, and measures the movement in the finished pictures.
+
 ## Next
 
 - Replace the remaining placeholders (gantry, tunnel lamp, smoke and flames, helicopter, backgrounds of stages 2 to 5) with new STE artwork.
