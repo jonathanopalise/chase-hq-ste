@@ -191,6 +191,28 @@ Looked into and left out: masks kept in registers (no gain, they change too ofte
 blits), making the code only when it is first needed (about one new routine a picture; at 20,000 to 30,000 cycles each that eats up the gain
 the first time round).
 
+## Wiping, and holding the bus
+
+The sprites of the picture before are now wiped by one tight loop in `NBEGIN` (it was a general routine with several hundred cycles of
+set-up a rectangle). In the sky, planes 0 and 2 of all columns are four bytes apart, and so are 1 and 3, so that two blits do instead of four.
+Blits of up to some 320 cycles hold the bus; longer ones share it as before. Measured both ways: the loop that restarts a sharing blitter
+gives it nearly all of the bus already, so cutting long blits into slices that hold it gains nothing. Slices of 400 cycles were too long:
+now and then a colour change was lost, and the ground had the wrong colour for one refresh.
+
+Stages 1 to 5, frames a second between the same two points of the test runs:
+
+| | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| 4 MB, before | 16.6 | 16.6 | 13.7 | 16.6 | 16.7 |
+| 4 MB, now | 16.9 | 16.9 | 14.0 | 16.9 | 17.0 |
+| three screens, no compiled sprites, now | 15.7 | 15.5 | 13.1 | 15.3 | 15.6 |
+| two screens, before | 14.5 | | 12.3 | | |
+| two screens, now | 14.7 | | 12.5 | | |
+
+Looked into and left out: a loop for the road's ready-made lines that stays in supervisor mode (no gain), and leaving the skyline alone while
+it stands still (only 22 to 36% of pictures, and it has to be repaired where sprites were). What is left is mostly data being moved. The
+next large item that is not: some 1,500 cycles for each of about 20 stretches of road, spent on keeping the CPC's variables as they were.
+
 The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.
 On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.
 Changed digits now go to the screen by blitter: the HUD's copy in memory has sky colour in its gaps, so a 16-pixel group is one

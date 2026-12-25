@@ -27,6 +27,26 @@ B_SKW = 0xffff8a3d
 	nop
 	bne.s 77b
 	.endm
+| the same holding the bus if it does not take long (some 320 cycles: longer makes colour changes on neighbouring lines go wrong).
+| Long ones do as well sharing it: the loop gives the blitter nearly all of it. BGOX: 1(a6) = is it a long one?
+	.macro BGOX
+	tst.b 1(%a6)
+	bne.s 76f
+	move.b #0xc0,B_CTL.w
+	bra.s 77f
+76:	jbsr HOGL
+77:
+	.endm
+| words in d\w, lines in d\l: sets 1(a6), for up to 12 cycles a word. \w and a2 are lost
+	.macro SLICE w,l
+	add.w %d\w,%d\w
+	lea SLT,%a2
+	move.w (%a2,%d\w\().w),%d\w
+	cmp.w %d\w,%d\l
+	shi 1(%a6)
+	.endm
+HOGL:	BGO
+	rts
 TRAP3:	pea 1f(%pc)
 	move.l NVEC,-(%sp)
 	rts
@@ -177,6 +197,8 @@ NFILL:	tst.w %d3
 	jbne 1b
 	movem.l (%sp)+,%d0-%d7/%a0
 9:	rts
+SLT:	.dc.w 27,27,13,9,6,5,4,3,3,3,2,2,2,2,1,1,1,1,1,1,1,1	| lines for up to 324 cycles at 12 a word: longer makes
+SLF:	.dc.w 80,80,40,26,20,16,13,11,10,8,8,7,6,6,5,5,5,4,4,4,4,3,3,3,3,3,3,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1	| ... colour changes on neighbouring lines go wrong. At 4 a word
 | remember a touched rectangle: d0 = word column, d1 = words, d2 = line, d3 = lines
 NRECT:	movem.l %d0-%d3/%a0-%a1,-(%sp)
 	movea.l NRL,%a0
@@ -254,39 +276,113 @@ NBEGIN:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	lea 10(%a4),%a2
 	move.w 8(%a4),%d6
 	clr.w 8(%a4)
+	moveq #-1,%d0
+	move.l %d0,B_EM1.w
+	move.w %d0,B_EM3.w
+	clr.b B_SKW.w
+	lea SLF,%a3
+	lea B_YC.w,%a5
 	jbra 7f
 4:	moveq #0,%d0
 	moveq #0,%d1
 	moveq #0,%d2
 	moveq #0,%d3
-	move.b (%a2)+,%d0
-	move.b (%a2)+,%d1
-	move.b (%a2)+,%d2
+	move.b (%a2)+,%d0		| column
+	move.b (%a2)+,%d1		| words
+	move.b (%a2)+,%d2		| line
 	move.b (%a2)+,%d3
 	add.w %d2,%d3			| end line
-	move.w %d3,-(%sp)
-	move.w 2(%a4),%d4		| part in the sky
-	cmp.w %d4,%d3
-	jble 5f
-	move.w %d4,%d3
-5:	sub.w %d2,%d3
-	jble 6f
-	move.w %d7,%d4
-	moveq #15,%d5
-	jbsr NFILL
+	lsl.w #3,%d0
+	movea.w %d0,%a1
+	adda.l NSCR,%a1			| column on the screen
+	cmp.w 2(%a4),%d2
+	jbge 6f
+	| ---- part in the sky, all planes
+	movem.w %d1-%d3,-(%sp)
+	cmp.w 2(%a4),%d3
+	ble.s 5f
+	move.w 2(%a4),%d3
+5:	sub.w %d2,%d3			| lines
 	cmp.w #SKL,%d2
-	jbcc 6f
+	bge.s 5f
+	lsr.w #3,%d0
 	jbsr NMARK
-6:	move.w (%sp)+,%d3		| part on the ground: two planes only
-	move.w 4(%a4),%d4
-	cmp.w %d4,%d2
-	jbge 5f
-	move.w %d4,%d2
+5:	move.w %d2,%d0
+	lsl.w #2,%d0
+	add.w %d2,%d0
+	lsl.w #5,%d0
+	lea (%a1,%d0.w),%a0
+	add.w %d1,%d1			| planes 0 and 2 of all columns are 4 bytes apart, 1 and 3 likewise
+	move.w #164,%d2
+	sub.w %d1,%d2
+	sub.w %d1,%d2
+	sub.w %d1,%d2
+	sub.w %d1,%d2
+	move.w %d2,B_DYI.w
+	move.w #4,B_DXI.w
+	move.w %d1,B_XC.w
+	add.w %d1,%d1
+	move.w (%a3,%d1.w),%d1
+	moveq #0,%d2			| planes 0 and 2, 1 and 3: colour 5 or 0
+	btst #0,%d7
+	beq.s 51f
+	moveq #15,%d2
+51:	move.w %d2,B_HOP.w
+	move.l %a0,B_DST.w
+	move.w %d3,(%a5)
+	cmp.w %d1,%d3
+	bhi.s 52f
+	move.b #0xc0,B_CTL-B_YC(%a5)
+	bra.s 53f
+52:	jbsr HOGL
+53:	addq.l #2,%a0
+	clr.w B_HOP.w
+	move.l %a0,B_DST.w
+	move.w %d3,(%a5)
+	cmp.w %d1,%d3
+	bhi.s 54f
+	move.b #0xc0,B_CTL-B_YC(%a5)
+	bra.s 55f
+54:	jbsr HOGL
+55:	movem.w (%sp)+,%d1-%d3
+6:	| ---- part on the ground: planes 2 and 3 only, the others are cleared all over
+	cmp.w 4(%a4),%d2
+	bge.s 5f
+	move.w 4(%a4),%d2
 5:	sub.w %d2,%d3
 	jble 7f
-	moveq #12,%d4
-	moveq #12,%d5
-	jbsr NFILL
+	move.w %d2,%d0
+	lsl.w #2,%d0
+	add.w %d2,%d0
+	lsl.w #5,%d0
+	lea 4(%a1,%d0.w),%a0
+	move.w %d1,B_XC.w
+	move.w %d1,%d2
+	lsl.w #3,%d2
+	neg.w %d2
+	add.w #168,%d2
+	move.w %d2,B_DYI.w
+	move.w #8,B_DXI.w
+	move.w #15,B_HOP.w
+	add.w %d1,%d1
+	move.w (%a3,%d1.w),%d1
+	cmp.w %d1,%d3
+	bhi.s 62f
+	move.l %a0,B_DST.w
+	move.w %d3,(%a5)
+	move.b #0xc0,B_CTL-B_YC(%a5)
+	addq.l #2,%a0
+	move.l %a0,B_DST.w
+	move.w %d3,(%a5)
+	move.b #0xc0,B_CTL-B_YC(%a5)
+	bra.s 7f
+62:	move.l %a0,B_DST.w
+	move.w %d3,(%a5)
+	jbsr HOGL
+	addq.l #2,%a0
+	move.l %a0,B_DST.w
+	move.w %d3,(%a5)
+	jbsr HOGL
 7:	dbra %d6,4b
 8:	jbsr NHNEW
 	| ground planes 0/1: empty from the previous hill tops down
@@ -1697,6 +1793,8 @@ NBLIT:	move.w NS_STR,%d6		| bytes per row; NS_PW is the width in pixels
 	sub.w %d0,%d2
 	move.w %d2,B_SYI.w
 	move.b NSKW,B_SKW.w
+	move.w %d3,%d0
+	SLICE 0,4
 	lea 2(%a0),%a2			| colour planes
 	moveq #3,%d7
 	move.l %a0,NS_MA
@@ -1705,7 +1803,7 @@ NBLIT:	move.w NS_STR,%d6		| bytes per row; NS_PW is the width in pixels
 	move.w %d3,B_XC.w
 	move.w %d4,B_YC.w
 	move.w #0x0201,B_HOP.w		| screen AND mask
-	BGO
+	BGOX
 	btst %d7,NS_PL
 	beq.s 4f
 	move.l %a2,B_SRC.w
@@ -1713,7 +1811,7 @@ NBLIT:	move.w NS_STR,%d6		| bytes per row; NS_PW is the width in pixels
 	move.w %d3,B_XC.w
 	move.w %d4,B_YC.w
 	move.w #0x0207,B_HOP.w		| screen OR colour
-	BGO
+	BGOX
 4:	addq.l #2,%a2
 	addq.l #2,%a1
 	dbra %d7,3b
@@ -1845,9 +1943,11 @@ NBANDS:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	or.b %d6,%d0
 	move.b %d0,B_SKW.w
 	addq.w #1,%d3
+	move.w %d3,%d0
 	swap %d3
 	swap %d2
 	move.w %d2,%d3			| words, lines
+	SLICE 0,3
 	move.w (%a3)+,%d0
 	jbeq 50f
 	| ---- solid
@@ -1862,7 +1962,7 @@ NBANDS:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	move.l %a1,B_DST.w
 	move.l %d3,B_XC.w
 	move.w 30f(%pc,%d0.w),B_HOP.w
-	BGO
+	BGOX
 	addq.l #2,%a0
 	addq.l #2,%a1
 	dbra %d2,20b
@@ -1881,10 +1981,10 @@ NBANDS:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	cmp.w #2,%d0
 	bne.s 52f
 	move.w #0x020d,B_HOP.w		| screen OR shape
-	BGO
+	BGOX
 	bra.s 53f
 52:	move.w #0x0201,B_HOP.w		| screen AND mask
-	BGO
+	BGOX
 	tst.w %d0
 	bne.s 53f
 	btst %d2,NS_PL
@@ -1893,7 +1993,7 @@ NBANDS:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	move.l %a1,B_DST.w
 	move.l %d3,B_XC.w
 	move.w #0x0207,B_HOP.w		| screen OR colour
-	BGO
+	BGOX
 53:	addq.l #2,%a2
 	addq.l #2,%a1
 	dbra %d2,51b
