@@ -90,6 +90,7 @@ LANES:	movem.l %d0-%d7/%a0-%a4,-(%sp)
 .ifdef NAT
 .ifndef NATS
 	st LAZY
+	clr.b RLCV
 .endif
 .endif
 	moveq #0,%d5

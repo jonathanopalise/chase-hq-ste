@@ -654,121 +654,78 @@ RLBLT:	moveq #15,%d4
 	move.w %d4,B_CTL.w
 9:	movem.l (%sp)+,%d1-%d3/%a1
 	rte
-| ---------------------------------------------------------------- all lines of a segment (what MARST, RLINE and RDONE do in hot.py, without
+| ---------------------------------------------------------------- all lines of a stretch (what MARST, RLINE and RDONE do in hot.py, without
 | the CPC's screen). d1.b = lines, d2.w = CPC address below the first, d3.b = place of its edges in their pages, 8(a6) = pattern for
-| the stripes. Equal: not for this routine. Otherwise d0-d7/a0-a3 are as after the original.
+| the stripes. Goes on at MARST if it is nothing for this routine, otherwise at L4b68 with d0-d7/a0-a3 as after the original.
+| Colours, edges, markings and kind of line are the same for every other stretch: they are kept in two records (RLC) which the
+| game's own writes to the bytes they come from make invalid (RLCV, build.py). What goes on from stretch to stretch: RLNEXT, NY,
+| NKP, NLAD; RLCOL, RLBAS and RLLIM hold for as long as it goes on.
+	.macro CPCB a,r			| byte of the CPC's memory
+	move.b \a-0x8000(%a5),\r
+	.endm
 NSEG:	move.b 8(%a6),%d0		| the two usual patterns only
 	cmp.b #0x55,%d0
 	beq.s 1f
 	cmp.b #0xaa,%d0
 	jbne 99f
-1:	move.w RLNEXT,%d4		| goes on where the last one ended?
-	cmp.w %d2,%d4
-	beq.s 2f
-	move.w %d2,%d0			| no: line and screen address from the CPC's
-	jbsr WSTEP
-	jbsr WSOF
-	move.l %a4,%d0
-	sub.l #WS,%d0
-	asr.w #4,%d0
-	move.w %d0,NY
-	jbsr NLADR
-	move.l %a4,NLAD
-2:	move.w %d2,RLD2
-	moveq #0,%d4
+1:	tst.b RLCV-ST(%a6)
+	jbeq 80f
+2:	cmp.w RLNEXT-ST(%a6),%d2	| goes on where the last one ended?
+	jbne 85f
+3:	moveq #0,%d4
 	move.b %d1,%d4
 	jbeq 99f
-	move.w NY,%d0
-	cmp.w #128,%d0
-	jbcc 99f			| below the screen
-	sub.w %d4,%d0
-	addq.w #1,%d0			| topmost line
-	jbmi 99f
-	cmp.w NCLRY,%d0
-	jblt 99f			| above the last hill's top: lines to be cleared first
-	cmp.w NYMIN,%d0
-	bge.s 3f
-	move.w %d0,NYMIN
-3:	st WDRAW
-movem.w %d1/%d3,-(%sp)
-	subq.w #1,%d4
-	move.w %d4,%d1			| counter
-	| what NEND makes the colours from: ground, road, kerb, 0 for the lines in turn
-	moveq #0,%d6
-	moveq #0,%d5
-	lea 0xd702-0x8000(%a5),%a0
-	move.b 0x4af8-0x8000(%a5),%d5
-	move.b (%a0,%d5.w),%d4		| kerb
+	move.w NY-ST(%a6),%d5
+	sub.w %d4,%d5			| the line above the topmost
+	cmp.w RLLIM-ST(%a6),%d5
+	jblt 99f			| above the last hill's top (lines to be cleared first) or the screen
+	move.w %d5,RLTOP-ST(%a6)
+	addq.w #1,%d5
+	cmp.w NYMIN-ST(%a6),%d5
+	bge.s 4f
+	move.w %d5,NYMIN-ST(%a6)
+4:	add.w %d5,%d5			| the CPC's address of the topmost line: in the 16K from the screen's first page on
+	lea RLADR,%a0
+	move.w (%a0,%d5.w),%d5
+	add.w RLCOL-ST(%a6),%d5
+	and.w #0x3fff,%d5
+	add.w RLBAS-ST(%a6),%d5
+	move.w %d5,RLNEXT-ST(%a6)
+RLREC:	lea RLC-ST(%a6),%a0
 	tst.b 0x4a51-0x8000(%a5)
-	bne.s 4f
-	move.b 0x4a5b-0x8000(%a5),%d6
-	move.b %d6,%d7
-	lsl.w #8,%d6
-	lsl.w #8,%d7
-	move.b 0x4a62-0x8000(%a5),%d6
-	move.b 0x4a5d-0x8000(%a5),%d7
-	moveq #0,%d2			| no lane markings
-	bra.s 5f
-4:	move.b 0x4a6e-0x8000(%a5),%d6
-	move.b 0x4a69-0x8000(%a5),%d7
-	lsl.w #8,%d6
-	lsl.w #8,%d7
-	move.b 0x4a67-0x8000(%a5),%d6
-	move.b %d6,%d7
-	moveq #0,%d2
-	move.b 0x49ff+1-0x8000(%a5),%d2
-	not.b %d2
-5:	move.w %d2,24(%a6)
-	add.w %d2,%d2
-	tst.b 0x4a73-0x8000(%a5)
 	beq.s 6f
-	and.w #0xff,%d6
-	or.w #0xc000,%d6
-	and.w #0xff,%d7
-	or.w #0xc000,%d7
-6:	swap %d6
-	swap %d7
-	move.b %d4,(%a6)
-	clr.b 1(%a6)
-	move.w (%a6),%d6
-	move.w %d6,%d7
-	tst.b 8(%a6)
+	lea RLCE(%a0),%a0
+6:	movem.l (%a0),%d2/%d6-%d7/%a0/%a2-%a3
+	move.l %a0,%d5
+	jbeq 90f
+	moveq #0,%d5			| edges
+	move.b %d3,%d5
+	adda.w %d5,%a2
+	adda.w %d5,%a3
+	move.w RLPG-ST(%a6),%d5		| and where the next ones are
+	move.b %d3,%d5
+	sub.b %d4,%d5
+	sub.b %d4,%d5
+	move.w %d5,%d3
+	move.w %d4,%d1
+	subq.w #1,%d1			| counter
+	tst.b %d0
 	bpl.s 7f
 	exg %d6,%d7
-7:	| edges
-	move.b 0x4a07-0x8000(%a5),%d4
-	move.b %d4,(%a6)
-	move.b %d3,1(%a6)
-	move.w (%a6),%d0
-	lea -0x8000+1(%a5),%a2		| (one entry further: they are read backwards)
-	adda.w %d0,%a2
-	move.b 0x4a26-0x8000(%a5),%d5
-	move.b %d5,(%a6)
-	move.w (%a6),%d0
-	lea -0x8000+1(%a5),%a3
-	adda.w %d0,%a3
-	sf RLSTD			| as in hot.py
-	tst.b LAZY
+7:	btst #0,%d4			| the pattern turns with every line; its last bit is F' carry
 	beq.s 8f
-	cmp.b #0x7a,%d4
-	bne.s 8f
-	cmp.b #0x7e,%d5
-	bne.s 8f
-	st RLSTD
-8:	movea.l NLAD,%a4
-	move.w NY,%d0
-	addq.w #1,%d0
-	lsl.w #2,%d0
-	lea NKEY,%a1
-	adda.w %d0,%a1
-	tst.w %d2
-	beq.s 10f
-	cmp.w #3*2,%d2
-	bhi 30f
-	tst.b RLSTD
-	beq 20f
-	| ---- lines without markings, or with all of them where they belong
-10:	move.l %d6,-(%a1)
+	not.b %d0
+	move.b %d0,8(%a6)
+8:	tst.b %d0
+	bmi.s 9f
+	bset #0,7(%a6)
+	movem.l NKP-ST(%a6),%a1/%a4
+	jmp (%a0)
+9:	bclr #0,7(%a6)
+	movem.l NKP-ST(%a6),%a1/%a4
+	jmp (%a0)
+	| ---- lines without markings, or with all of them where they belong. a1 -> colours, a2/a3 -> edges, a4 = screen
+RLP1:	move.l %d6,-(%a1)
 	exg %d6,%d7
 	move.w -(%a2),%d0
 	rol.w #8,%d0
@@ -785,13 +742,13 @@ movem.w %d1/%d3,-(%sp)
 	move.w %d2,%d5
 	trap #4
 	lea -160(%a4),%a4
-	dbra %d1,10b
+	dbra %d1,RLP1
 	jbra 40f
 12:	bsr 35f
-	dbra %d1,10b
+	dbra %d1,RLP1
 	jbra 40f
 	| ---- with markings that have to be looked at
-20:	move.l %d6,-(%a1)
+RLP2:	move.l %d6,-(%a1)
 	exg %d6,%d7
 	move.w -(%a2),%d0
 	rol.w #8,%d0
@@ -825,81 +782,160 @@ movem.w %d1/%d3,-(%sp)
 21:	add.w #32,%d0
 	trap #4
 	lea -160(%a4),%a4
-	dbra %d1,20b
+	dbra %d1,RLP2
 	bra.s 40f
 22:	bsr.s 35f
-	dbra %d1,20b
+	dbra %d1,RLP2
 	bra.s 40f
 	| ---- more markings than there are lines for
-30:	move.l %d6,-(%a1)
+RLP3:	move.l %d6,-(%a1)
 	exg %d6,%d7
 	subq.l #2,%a2
 	subq.l #2,%a3
 	bsr.s 35f
-	dbra %d1,30b
+	dbra %d1,RLP3
 	bra.s 40f
 35:	move.l %a1,%d0			| one line by the CPU
 	sub.l #NKEY,%d0
 	lsr.w #2,%d0
-	move.w %d0,NY
+	move.w %d0,NY-ST(%a6)
+	move.w %d2,%d0			| markings
+	lsr.w #1,%d0
+	move.w %d0,24(%a6)
+	swap %d2
+	move.w %d2,RLSTD-ST(%a6)
+	swap %d2
 	jbra NLCPU
 40:	| ---- what the original leaves behind
-	move.l %a4,NLAD
-	move.l %a1,%d0
-	sub.l #NKEY,%d0
-	lsr.w #2,%d0			| last line
-	move.w %d0,%d4
-	subq.w #1,%d4
-	move.w %d4,NY
-	movem.w (%sp)+,%d1/%d3
-	and.w #255,%d1
-	btst #0,%d1
-	beq.s 41f
-	move.b 8(%a6),%d4
-	rol.b #1,%d4
-	move.b %d4,8(%a6)
-41:	and.w #0xfffe,6(%a6)
-	moveq #1,%d4
-	and.b 8(%a6),%d4
-	or.w %d4,6(%a6)
-	add.w %d1,%d1
-	sub.b %d1,%d3
-	move.b 0x4b35-0x8000(%a5),(%a6)
-	move.b %d3,1(%a6)
-	add.w #64,%d0			| its CPC address
-	move.w %d0,%d4
-	and.w #7,%d4
-	lsl.w #8,%d4
-	lsl.w #3,%d4
-	lsr.w #3,%d0
-	lsl.w #6,%d0
-	or.w %d4,%d0
-	move.w RLD2,%d4
-	and.w #0x3f,%d4
-	or.w %d4,%d0
-	move.b 0x49f6-0x8000(%a5),(%a6)	| in the 16K from the screen's first page on
-	move.w (%a6),%d4
-	clr.b %d4
-	sub.w %d4,%d0
-	and.w #0x3fff,%d0
-	add.w %d4,%d0
-	move.b 0x4b35-0x8000(%a5),(%a6)
-	move.l %a5,%d1
-	move.l %d1,%d2
-	move.l %d1,%d3
-	move.w %d0,%d2
-	move.w %d0,RLNEXT
-	move.w (%a6),%d3
+	movem.l %a1/%a4,NKP-ST(%a6)
+	move.w RLTOP-ST(%a6),NY-ST(%a6)
+	move.l %a5,%d2
+	move.w RLNEXT-ST(%a6),%d2
 	clr.w %d1
 	move.l %a5,%d5
 	move.l %a5,%d6
 	move.l %a5,%d7
 	movem.l 28(%a6),%a2-%a3
-	moveq #1,%d0
-	rts
-99:	clr.w RLNEXT
+	jbra L4b68
+	| ---- one of the bytes has changed: both records are to be made again
+80:	clr.l RLC+12-ST(%a6)
+	clr.l RLC+RLCE+12-ST(%a6)
+	CPCB 0x4b35,RLPG-ST(%a6)
+	clr.b RLPG+1-ST(%a6)
+	st RLCV-ST(%a6)
+	jbra 2b
+	| ---- somewhere else than the last one: line and screen address from the CPC's
+85:	move.w %d2,%d0
+	jbsr WSTEP
+	jbsr WSOF
+	move.l %a4,%d0
+	sub.l #WS,%d0
+	asr.w #4,%d0
+	move.w %d0,NY-ST(%a6)
+	cmp.w #128,%d0
+	jbcc 99f			| below the screen
+	jbsr NLADR
+	move.l %a4,NLAD-ST(%a6)
+	move.w NY-ST(%a6),%d0
+	addq.w #1,%d0
+	lsl.w #2,%d0
+	lea NKEY,%a1
+	adda.w %d0,%a1
+	move.l %a1,NKP-ST(%a6)
+	CPCB 0x49f6,RLBAS-ST(%a6)
+	clr.b RLBAS+1-ST(%a6)
+	moveq #0x3f,%d0
+	and.w %d2,%d0
+	sub.w RLBAS-ST(%a6),%d0
+	move.w %d0,RLCOL-ST(%a6)
+	move.w NCLRY-ST(%a6),%d0
+	bpl.s 1f
 	moveq #0,%d0
-	rts
+1:	subq.w #1,%d0
+	move.w %d0,RLLIM-ST(%a6)
+	move.b 8(%a6),%d0
+	st WDRAW
+	jbra 3b
+99:	clr.w RLNEXT-ST(%a6)
+	jbra MARST
+	| ---- a record: d2 = RLSTD, 2 x lane markings; d6/d7 = colours of the lines in turn for pattern 55: what NEND makes the
+	| colours from, ground, road, kerb, 0; kind of line; the two pages of edges, one entry further: they are read backwards
+90:	movem.l %d0-%d1/%d3-%d4,-(%sp)
+	moveq #0,%d6
+	moveq #0,%d5
+	lea 0xd702-0x8000(%a5),%a0
+	CPCB 0x4af8,%d5
+	move.b (%a0,%d5.w),%d4		| kerb
+	lea RLC-ST(%a6),%a4
+	tst.b 0x4a51-0x8000(%a5)
+	bne.s 4f
+	CPCB 0x4a5b,%d6
+	move.b %d6,%d7
+	lsl.w #8,%d6
+	lsl.w #8,%d7
+	CPCB 0x4a62,%d6
+	CPCB 0x4a5d,%d7
+	moveq #0,%d2			| no lane markings
+	bra.s 5f
+4:	lea RLCE(%a4),%a4
+	CPCB 0x4a6e,%d6
+	CPCB 0x4a69,%d7
+	lsl.w #8,%d6
+	lsl.w #8,%d7
+	CPCB 0x4a67,%d6
+	move.b %d6,%d7
+	moveq #0,%d2
+	CPCB 0x4a00,%d2
+	not.b %d2
+	add.w %d2,%d2
+5:	tst.b 0x4a73-0x8000(%a5)
+	beq.s 6f
+	and.w #0xff,%d6
+	or.w #0xc000,%d6
+	and.w #0xff,%d7
+	or.w #0xc000,%d7
+6:	swap %d6
+	swap %d7
+	move.b %d4,(%a6)
+	clr.b 1(%a6)
+	move.w (%a6),%d6
+	move.w %d6,%d7
+	clr.b 1(%a6)			| edges
+	CPCB 0x4a07,%d4
+	move.b %d4,(%a6)
+	move.w (%a6),%d0
+	lea -0x8000+1(%a5),%a2
+	adda.w %d0,%a2
+	CPCB 0x4a26,%d5
+	move.b %d5,(%a6)
+	move.w (%a6),%d0
+	lea -0x8000+1(%a5),%a3
+	adda.w %d0,%a3
+	tst.b LAZY-ST(%a6)		| RLSTD: road of the full width on a stretch without a fork, as in hot.py
+	beq.s 7f
+	cmp.b #0x7a,%d4
+	bne.s 7f
+	cmp.b #0x7e,%d5
+	bne.s 7f
+	or.l #0xff000000,%d2
+7:	lea RLP1(%pc),%a0
+	tst.w %d2
+	beq.s 8f
+	lea RLP3(%pc),%a0
+	cmp.w #3*2,%d2
+	bhi.s 8f
+	lea RLP1(%pc),%a0
+	tst.l %d2
+	bmi.s 8f
+	lea RLP2(%pc),%a0
+8:	movem.l %d2/%d6-%d7/%a0/%a2-%a3,(%a4)
+	movem.l (%sp)+,%d0-%d1/%d3-%d4
+	jbra RLREC
+	.set yy,0
+RLADR:	.rept 128			| playfield line -> CPC address in its 16K
+	.dc.w ((yy+64)&7)*2048+((yy+64)>>3)*64
+	.set yy,yy+1
+	.endr
 | next line of the road, from the bottom up: a4 = its screen address, moved up. d0,d4,d5,a0 used
 NLINE:	move.w NY,%d5
 	cmp.w #128,%d5
@@ -2803,6 +2839,7 @@ NEND:	| read-outs over anything that was touched
 	jbsr NFADE
 	clr.b NDRV
 	clr.b LAZY
+	clr.b RLCV
 	clr.w RLNEXT
 	clr.b SKYF
 	clr.w CSTKN

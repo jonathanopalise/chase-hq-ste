@@ -210,8 +210,27 @@ Stages 1 to 5, frames a second between the same two points of the test runs:
 | two screens, now | 14.7 | | 12.5 | | |
 
 Looked into and left out: a loop for the road's ready-made lines that stays in supervisor mode (no gain), and leaving the skyline alone while
-it stands still (only 22 to 36% of pictures, and it has to be repaired where sprites were). What is left is mostly data being moved. The
-next large item that is not: some 1,500 cycles for each of about 20 stretches of road, spent on keeping the CPC's variables as they were.
+it stands still (only 22 to 36% of pictures, and it has to be repaired where sprites were). What is left is mostly data being moved.
+
+### Road variables
+
+The road is about 20 stretches a picture, and each cost some 1,500 cycles besides its lines: setting up colours, edges and markings from bytes
+of the CPC's program, and leaving the CPC's variables as they were. Now
+- the settings are kept in two records, one for each stripe colour. The translated code marks them invalid wherever it writes one of
+  the 13 bytes they are made from (`road_writes` in `hot.py`), so they are made again for a third of the stretches only
+- the CPC screen address of the last line comes from a table, and what goes on from stretch to stretch is carried, not worked out again
+- the variables sit behind the state block, within short reach of a6
+- the way from one stretch to the next is written directly for the 68000 (`4b68` and `4bff` in `hot.py`)
+
+| | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| 4 MB, before | 16.9 | 16.9 | 14.0 | 16.9 | 17.0 |
+| 4 MB, now | 17.1 | 17.1 | 14.2 | 17.3 | 17.3 |
+| three screens, no compiled sprites, now | 15.9 | 15.7 | 13.3 | 15.6 | 15.9 |
+| two screens, now | 14.8 | | 12.6 | | |
+
+Checks: `chk.sh` runs the old routine (`nsegold.s`) beside the new one and compares registers, variables, line colours and pixels (300,000
+stretches, all the same); `exact.sh` compares finished pictures with those of an older build, bit for bit, at the moment they are handed over.
 
 The HUD took 12% before its update path was rewritten: changes now go on a short list for each screen, and digits are stored by rows, ready to write.
 On the short test stages 1 to 5 went from 9.9, 9.7, 9.0, 9.9 and 9.0 to 10.7, 10.4, 9.2, 10.5 and 9.6 frames a second.

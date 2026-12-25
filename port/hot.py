@@ -15,8 +15,7 @@ MAR='''
 	movem.l %a2-%a3,28(%a6)
 .ifdef NAT
 .ifndef NATS
-	jbsr NSEG		| ordinary segments: all lines in one go
-	jbne L4b68
+	jbra NSEG		| ordinary segments: all lines in one go; goes on at L4b68, or at MARST
 .endif
 .endif
 MARST:	clr.b 26(%a6)
@@ -329,6 +328,87 @@ RDONE:	move.w (%sp)+,%d1
 	move.l %a5,%d6
 	move.l %a5,%d7
 	movem.l 28(%a6),%a2-%a3'''
+# variables of the road's stretches (NSEG in nat.s), behind the state block so that they can be reached from a6
+ROADV=[l for l in """	.balign 4
+NKP:	.space 4
+NLAD:	.space 4
+RLC:	.space 48
+RLCE = 24
+NYMIN:	.space 2
+NCLRY:	.space 2
+LAZY:	.space 2
+RLSTD:	.space 2
+RLNEXT:	.space 2
+NY:	.space 2
+RLCV:	.space 2
+RLTOP:	.space 2
+RLCOL:	.space 2
+RLBAS:	.space 2
+RLLIM:	.space 2
+RLPG:	.space 2""".split('\n')]
+# the game's own writes to the bytes RLC is made from; sf leaves the flags alone. (4a51 and 4af8 also change in 4b68 below: the
+# first chooses the record, the second goes with it, and its steps of 32 make no difference to the colour)
+RLSRC=(0x4a5b,0x4a5d,0x4a62,0x4a67,0x4a69,0x4a6e,0x4a73,0x4a00,0x4a07,0x4a26,0x4b35,0x4a51,0x4af8)
+def road_writes(out):
+    import re
+    o=[];n=set()
+    for l in out:
+        o.append(l);m=re.match(r'\tmove\.b [^,]+,(-?\d+)\(%a5\)$',l)
+        if m and int(m[1])+0x8000 in RLSRC:o.append('\tsf RLCV-ST(%a6)');n.add(int(m[1])+0x8000)
+    assert n==set(RLSRC),[hex(x) for x in set(RLSRC)-n]
+    return o
+# from the end of one stretch to the next (the original instructions, without the detours)
+ov(0x4b68,"""	eor.b #1,"""+R(0x4b69)+"""
+	bne.s 1f
+	eor.b #0x55,"""+R(0x4a51)+"""		| stripes change
+	move.b """+R(0x4af8)+""",%d0
+	eor.b #16,%d0
+	move.b %d0,"""+R(0x4af8)+"""
+	move.b %d0,"""+R(0x4b43)+"""
+1:	subq.b #1,"""+R(0x4b86)+"""
+	bne.s 3f
+	move.b """+R(0x4af8)+""",%d0
+	cmp.b #224,%d0
+	bcc.s 2f
+	add.b #32,%d0
+	move.b %d0,"""+R(0x4af8)+"""
+2:	move.b #5,"""+R(0x4b86)+"""
+3:	move.b (%a3)+,%d0
+	move.l %a2,%d4			| inc ixl
+	addq.b #1,%d4
+	movea.l %d4,%a2
+	sub.b (%a3),%d0
+	jbeq L4bb1
+	jbpl L4c6a""",next=(0x4bff,0x4bb1,0x4c6a),use={'IX','IY'},de={'A','Z','S','P','C'})
+ov(0x4bff,"""	move.b (%a2),%d4
+	btst #6,%d4
+	beq.s 1f
+	tst.b %d4
+	bmi.s 1f
+	move.b %d4,%d1
+	jbra L4c0c
+1:	move.b %d0,%d1
+	move.b (%a3)+,%d0
+	move.l %a2,%d4			| inc ixl
+	addq.b #1,%d4
+	movea.l %d4,%a2
+	sub.b (%a3),%d0
+	cmp.b #224,%d0
+	bcc.s 2f
+	cmp.b #80,%d0
+	jbcc L4c70
+2:	subq.b #2,%d3
+	add.b %d1,%d0
+	jbeq L4bff
+	jbmi L4bff
+	move.b %d0,%d1
+	add.b %d0,"""+R(0x4c7f)+"""		| 490b
+	moveq #3,%d0
+	and.b (%a2),%d0
+	jbne L491a
+	cmp.w #0xf249,"""+R(0x4918)+"""
+	jbeq L49f2
+	jbra L4912""",next=(0x4c0c,0x4c70,0x4bff,0x491a,0x49f2,0x4912),use={'A','L','IX','IY'},de={'Z','S','P','C'},nofall=1)
 ov(0x49f2,MAR,next=(0x4b68,),use={"A'",'B','D','E','L'}|{'C'},de={'A','B','D','E','H','L','Z','S','P'})
 # ---------------------------------------------------------------- sprites
 def spr(entry,exit_,base,step,limit,odd,mirror):
@@ -774,7 +854,7 @@ ov(0x2344,'''	movea.l {HL},%a0
 # ---------------------------------------------------------------- hooks for the wide playfield (plain equivalents otherwise)
 ALLU={'A','B','C','D','E','H','L','IX','IY',"B'","C'","D'","E'","H'","L'","A'"}
 W=lambda s:'\n.ifdef WIDE\n'+s+'\n.endif\n'
-BANK0=[0x1f23,0x2860,0x276c,0x268e,0x2508,0x4608,0x13b2,0x28b6,0x2962,0x2a13,0x2af1,0x23d6,0x23e1,0x23c1,0x2533,0x4617,0x469f,0x46eb]
+BANK0=[0x4bff,0x1f23,0x2860,0x276c,0x268e,0x2508,0x4608,0x13b2,0x28b6,0x2962,0x2a13,0x2af1,0x23d6,0x23e1,0x23c1,0x2533,0x4617,0x469f,0x46eb]
 ov(0x2533,W('''	tst.b SMODE
 	beq.s 8f
 	jbsr WPOST

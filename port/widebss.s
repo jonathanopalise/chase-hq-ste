@@ -68,7 +68,6 @@ TSD:	.space 288
 NVARS:
 NVEC:	.space 4
 NSKYM:	.space 4
-NLAD:	.space 4
 NPALC:	.space 4
 NLSTC:	.space 4
 NS_PW:	.space 2
@@ -102,13 +101,6 @@ NLMT0:	.space 2
 NPAT:	.space 8
 NDRV:	.space 2
 NCLR:	.space 2
-NYMIN:	.space 2
-NCLRY:	.space 2
-LAZY:	.space 2
-RLSTD:	.space 2
-RLNEXT:	.space 2
-RLD2:	.space 2
-NY:	.space 2
 NCNT:	.space 2
 NBGOK:	.space 2
 NBGH:	.space 2
