@@ -1,12 +1,14 @@
 CHASE H.Q. - Amstrad CPC version, recompiled for the Atari STE
 ==============================================================
 
-Needs:  Atari STE, 1 MB RAM (851K free), colour/TV display (50 Hz).
+Needs:  Atari STE, 1 MB RAM (852K free), colour/TV display (50 Hz).
         With 2 MB or more the radio messages are spoken.
 
 Running it
   CHASEHQ.PRG   copy to a hard disk or floppy and double-click it
   SPEECH.DAT    the speech; keep it next to CHASEHQ.PRG
+  RADIO.DAT     the radio before each stage; keep it there too, and leave the
+                disk in the drive. Without it the CPC's briefing is shown
   CHASEHQ.ST    720K floppy image; starts by itself from the AUTO folder
 
 Controls (joystick in port 1, the normal joystick port)

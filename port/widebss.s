@@ -170,11 +170,15 @@ NTM:	.space 256
 NHM:	.space 2880
 NHC:	.space 11520
 NHG:	.space 288
+SBT:	.space 2048
+| ---- from here to RLEND: borrowed by the radio at the start of a stage (radio.s)
 NBG:	.space 48*552+16
 NHASH:	.space 12288
-SBT:	.space 2048
 RLT:	.space 280*32
 RLB:	.space 31524
+RLEND:
+RADB = NBG				| its screen
+RADX = RLEND-4096			| end of the file in memory; behind it the stack for TOS
 NHEAP:	.space 12000
 NHEND:
 .endif

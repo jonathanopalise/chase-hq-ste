@@ -245,26 +245,7 @@ TRIPA = 0xf0000
 	| ---- hardware
 	move.l SCR0,%d0
 	bsr SETSCR
-	move.b #0,0xffff8260.w		| low res
-	move.b #2,0xffff820a.w		| 50 Hz
-	clr.b 0xffff820f.w
-	clr.b 0xffff8265.w
-	clr.b 0xfffffa1b.w
-	move.b #1,0xfffffa07.w		| timer B
-	move.b #1,0xfffffa13.w
-	move.b #0x40,0xfffffa09.w	| keyboard only
-	move.b #0x40,0xfffffa15.w
-.ifdef BARE
-	move.b #0x40,0xfffffa17.w
-.endif
-	bclr #3,0xfffffa17.w		| automatic end of interrupt
-	move.l #VBL,0x70.w
-	move.l #KBD,0x118.w
-	move.l #HBLR,0x68.w
-	move.l #TIMB,0x120.w
-	move.l #TRAP3,0x8c.w
-	move.l #RLBL1,0x90.w
-	clr.b 0xffff8901.w
+	bsr HWON
 	bsr YMINIT
 	lea LMC(%pc),%a0		| STE volume / tone / mixer chip
 1:	move.w (%a0)+,%d0
@@ -308,6 +289,7 @@ TRIPA = 0xf0000
 	move.l %a0,%usp
 	movea.l %d0,%a2
 	movea.l %d0,%a3
+	move.b #250,FLOPM			| (the drive may still be running)
 	move.w #0x0300,%sr
 	jmp L0300
 LMC:	.dc.w 0x4e8,0x554,0x514,0x446,0x486,0x401,0
@@ -321,6 +303,15 @@ HBLR:	move.w #0x2300,(%sp)
 	rte
 HOLD = 15				| 0.3 s
 VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
+.ifndef NORAD
+	tst.b RADST
+	beq.s 1f
+	jbsr RADVB
+1:	tst.b FLOPM
+	beq.s 1f
+	jbsr RADMO
+1:
+.endif
 	tst.b JOY
 	bpl.s 1f
 	addq.w #1,FIRET
@@ -346,8 +337,13 @@ VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	move.l %d0,SHOWN
 	clr.l PEND
 	jbsr NVBL
-1:	jbsr NVBT
-	bsr SOUND
+1:
+.ifndef NORAD
+	tst.b RADST
+	bne.s 1f
+.endif
+	jbsr NVBT
+1:	bsr SOUND
 	| sample player
 	tst.w SPKT
 	beq.s 3f
@@ -628,12 +624,30 @@ SAYT:	.asciz "\r\nLoading speech...\r\n"
 	.balign 2
 	.include "inflate.s"
 .endif
-| ---------------------------------------------------------------- quit
-EXIT:	move.w #0x2700,%sr
-	lea SSTK,%sp
+| ---- the machine for the game (interrupts off)
+HWON:	move.b #0,0xffff8260.w		| low res
+	move.b #2,0xffff820a.w		| 50 Hz
+	clr.b 0xffff820f.w
+	clr.b 0xffff8265.w
+	clr.b 0xfffffa1b.w
+	move.b #1,0xfffffa07.w		| timer B
+	move.b #1,0xfffffa13.w
+	move.b #0x40,0xfffffa09.w	| keyboard only
+	move.b #0x40,0xfffffa15.w
+.ifdef BARE
+	move.b #0x40,0xfffffa17.w
+.endif
+	bclr #3,0xfffffa17.w		| automatic end of interrupt
+	move.l #VBL,0x70.w
+	move.l #KBD,0x118.w
+	move.l #HBLR,0x68.w
+	move.l #TIMB,0x120.w
+	move.l #TRAP3,0x8c.w
+	move.l #RLBL1,0x90.w
 	clr.b 0xffff8901.w
-	bsr YMINIT
-	lea SAVE,%a0
+	rts
+| ---- interrupts as TOS had them (interrupts off) -> a0 behind them in SAVE
+TOSON:	lea SAVE,%a0
 	move.l (%a0)+,0x70.w
 	move.l (%a0)+,0x118.w
 	move.l (%a0)+,0x68.w
@@ -646,6 +660,13 @@ EXIT:	move.w #0x2700,%sr
 	move.b (%a0)+,0xfffffa13.w
 	move.b (%a0)+,0xfffffa15.w
 	bset #3,0xfffffa17.w
+	rts
+| ---------------------------------------------------------------- quit
+EXIT:	move.w #0x2700,%sr
+	lea SSTK,%sp
+	clr.b 0xffff8901.w
+	bsr YMINIT
+	bsr TOSON
 	move.b (%a0)+,0xffff8201.w
 	move.b (%a0)+,0xffff8203.w
 	move.b (%a0)+,0xffff820d.w
@@ -810,6 +831,7 @@ KEYSCAN: movem.l %d0-%d1/%a0-%a1,-(%sp)
 	.include "lib.s"
 	.include "say.s"
 	.include "mus.s"
+	.include "radio.s"
 	.balign 2
 	.include "z80.s"
 	.balign 2

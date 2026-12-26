@@ -65,3 +65,10 @@ port/st/music.s
 port/psg*/
 port/sp_*.sh
 port/psgwav
+# the radio's picture is not ours to publish (mkradio.py); without it the CPC's briefing stays
+port/art/radio.png
+port/rt*/
+port/bgt/
+port/realtos/*/
+port/realtos/*.img
+port/realtos/*.png

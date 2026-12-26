@@ -1,7 +1,7 @@
 o=[]
 def p(*l):o.extend(l)
 p('| CPC mode 0 screen -> ST low res, 2 bytes at a time through a small table, see OTAB')
-p('PRESENT:','.ifdef NAT','	tst.b NDRV','	beq.s 1f','	move.l #NEND,NVEC','	trap #3','	rts','1:	jbsr NOLD','.endif','	movem.l %d0-%d7/%a0-%a6,-(%sp)','	| the previous frame must be on display before its predecessor is overwritten','.ifdef DEMO','	tst.l PEND','	beq.s 1f','	addq.l #1,STALLS','	move.w VBLC,%d0','.endif','1:	tst.l PEND','	bne.s 1b',
+p('PRESENT:','.ifdef NAT','	tst.b NDRV','	beq.s 1f','	move.l #NEND,NVEC','	trap #3','	rts','1:','.ifndef NORAD','	tst.b RADST','	jbne RADPR			| (the radio is on)','.endif','	jbsr NOLD','.endif','	movem.l %d0-%d7/%a0-%a6,-(%sp)','	| the previous frame must be on display before its predecessor is overwritten','.ifdef DEMO','	tst.l PEND','	beq.s 1f','	addq.l #1,STALLS','	move.w VBLC,%d0','.endif','1:	tst.l PEND','	bne.s 1b',
 '	jbsr HUDUP','	clr.b SKYF','	clr.w CSTKN',
 '	lea SBT+1024,%a2','	lea LINE0,%a4','	move.w CUR,%d0','	lsl.w #8,%d0','	lsl.w #2,%d0','	adda.w %d0,%a4','	move.w CUR,%d0','	lsl.w #2,%d0','	lea SCR0,%a1','	move.l (%a1,%d0.w),%d0',
 '2:	move.l %d0,BACK','	movea.l %d0,%a1','	jbsr HUDBR')
@@ -58,7 +58,7 @@ t.append('NMIX:	.dc.w '+','.join('0x%x'%S(*[(a+b+1)//2 for a,b in zip(C[P2(v)[0]
 N=[0,14,2,3,4,5,6,7,8,9,15,12];t.append('NPAL:	.dc.w '+','.join('0x%x'%S(*C[k]) for k in N))
 O=[0,14,2,3,4,5,6,7,8,9,13,12];t.append('NPALO:	.dc.w '+','.join(['0x%x'%S(*C[k]) for k in O]+['0xff0','0xf00','0xfc3','0x%x'%S(*C[15])]))
 open('st/tables.s','w').write('\n'.join(t)+'\n')
-bss=[('POOL2',65536),('OLDSSP',4),('SPLD',4),('SPTAB',320),('SCR2A',4),('CSTAB',4),('CSE',4),('CSUSED',4),('SCR0A',4),('CSWP',4),('CSRP',4),('CSCT',4),('CSSZ',4),('CSTL',256),('CSHD',256),('CSS',2),('CSWD',2),('CSH',2),('CSD',2),('SAVE',80),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('SCR2',4),('SHOWN',4),('RAMB',4),('NARN',28),('NARP',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('NSCN',2),('SMPQ',2),('SPKT',2),('SAYN',4),('SAYP',4),('SAYB',2),('SPMODE',2),('SPRND',2),('YMD',2),('YMS',6),('MUSP',4),('MUSF',2),('MUSON',2),('MUSPAU',2),('MUSMX',2),('MUSNP',2),('MUSCH',2),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('LINE0',1024),('LINE1',1024),('LINE2',1024),('BSS1',0),('SCRBUF',32000+256),('',2048),('SSTK',0),('',1024),('USTK',4)]
+bss=[('POOL2',65536),('OLDSSP',4),('SPLD',4),('SPTAB',320),('SCR2A',4),('CSTAB',4),('CSE',4),('CSUSED',4),('SCR0A',4),('CSWP',4),('CSRP',4),('CSCT',4),('CSSZ',4),('CSTL',256),('CSHD',256),('CSS',2),('CSWD',2),('CSH',2),('CSD',2),('SAVE',80),('FLOPM',2),('BSS0',0),('PEND',4),('BACK',4),('SCR0',4),('SCR1',4),('SCR2',4),('SHOWN',4),('RAMB',4),('NARN',28),('NARP',4),('LEVPTR',4),('FLIPS',4),('STALLS',4),('KEYP',4),('VBLC',2),('CUR',2),('NSCN',2),('SMPQ',2),('SPKT',2),('SAYN',4),('SAYP',4),('SAYB',2),('SPMODE',2),('SPRND',2),('YMD',2),('YMS',6),('MUSP',4),('MUSF',2),('MUSON',2),('MUSPAU',2),('MUSMX',2),('MUSNP',2),('MUSCH',2),('RADST',2),('RADOK',2),('RADLV',2),('RADP',4),('RADSP',4),('RADHD',8),('RADPL',32),('JOY',2),('JOYN',2),('QUIT',2),('FIRET',2),('GEARL',2),('TURBL',2),('KMAT',12),('LINE0',1024),('LINE1',1024),('LINE2',1024),('BSS1',0),('SCRBUF',32000+256),('',2048),('SSTK',0),('',1024),('USTK',4)]
 q=['\t.bss','\t.balign 4'];off=0
 for n,l in bss:
     if n:q.append(n+':')

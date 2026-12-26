@@ -281,6 +281,25 @@ makes it audible.
 so that the bonus is counted without it. It goes through `mkmus.py` like the first one; where its melody rests, the third voice is heard
 there. 10K more memory. The logic check leaves the tunes' data out (`NOMUS`): there is no room for it.
 
+### The radio: 320 x 240 with both borders open, from disk
+
+First version, a still picture. At the start of a stage (`04f3`) the game loads `RADIO.DAT` (5.7K; made by `mkradio.py` from `art/radio.png`,
+which is not in the repository) and shows it instead of the CPC's briefing. That goes on underneath, so its length and its end are as before.
+If the file cannot be read, the CPC's briefing is shown.
+
+- **Memory** (`radio.s`): only about 1K of code. The 79K from `NBG` to `RLEND` (backdrop, list of converted sprites, ready-made road lines) are
+  borrowed and made again afterwards: 44K screen, the packed file at the end, 4K stack for TOS.
+- **Loading**: the interrupts and MFP go back to TOS (`TOSON`), then the game's again (`HWON`). The joystick is followed through TOS's `joyvec` meanwhile;
+  `etv_critic` answers without a box. The drive's light is put out by the VBL once the motor has stopped. About 3 seconds from a real-speed floppy.
+- **Top border**: the VBL lets a waiting HBL pass, counts 33 of them with `stop`, then 60 Hz from cycle 456 of line 33 to cycle 12 of line 34.
+- **Bottom border**: Timer B two lines early, then waits for the end of line 262's pixels; 60 Hz from cycle 456 to cycle 12 of line 263.
+- Keyboard and joystick interrupts are off for the last lines of the frame and the two before line 33. No blitter while the radio is on.
+- 276 lines are on display; the picture begins at the 10th, so its middle is that of a normal screen.
+
+Tests: `radt2.sh` + `radck.sh` (every frame's switches in the emulator's trace), `radpic.sh` (picture and borrowed memory).
+`realtos/live.sh` runs the disk image under EmuTOS with emulated floppy timing and real key presses, on 1 or 4 MB, also without the file or
+the disk. EmuTOS has to be built with an m68k-elf gcc (Ubuntu's m68k-linux one miscompiles it). Not yet run on a real STE.
+
 ## Next
 
 - Replace the remaining placeholders (gantry, tunnel lamp, smoke and flames, helicopter, backgrounds of stages 2 to 5) with new STE artwork.

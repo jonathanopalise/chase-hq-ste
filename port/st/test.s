@@ -157,6 +157,8 @@ NOMUS = 1				| (no room for it here)
 NMUS1 = 0
 NMUS2 = 0
 	.include "mus.s"
+NORAD = 1
+	.include "radio.s"
 	.balign 2
 	.include "z80.s"
 	.balign 2

@@ -2024,7 +2024,10 @@ NBANDS:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 99:	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 | hook 276c. HL -> height, B column, C bytes skipped, E bytes per row, A' visible bytes, IY segment
-NOBJ:	movem.l %d0-%d7/%a0-%a5,-(%sp)
+NOBJ:	tst.b RADST			| the briefing's face: not while the radio is shown (and the table is lent to it)
+	beq.s 1f
+	rts
+1:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	movea.l %d3,%a0
 	moveq #0,%d5
 	move.b (%a0),%d5
@@ -2133,7 +2136,10 @@ NOBJ:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 9:	movem.l (%sp)+,%d0-%d7/%a0-%a5
 	rts
 | hook 2860: fixed sprite. NS_* already set by the hook except position: d0 = x (game), d1 = playfield line of the lowest row
-NFIX:	movem.l %d0-%d7/%a0-%a5,-(%sp)
+NFIX:	tst.b RADST			| (as in NOBJ)
+	beq.s 1f
+	rts
+1:	movem.l %d0-%d7/%a0-%a5,-(%sp)
 	and.w #255,%d0
 	add.w #32,%d0
 	move.w %d0,NS_X
