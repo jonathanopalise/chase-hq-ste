@@ -13,14 +13,26 @@
 | In front of every picture: address of the table of its silhouette (16 pieces of code), address of its copy. 0 = none.
 CSR = SCRBUF				| pieces of line, 20 bytes each
 CSWMAX = 4096				| solid pixels, words + 1 per line
+CSLEFT = 60000				| with less it is not worth it
 CSRMAX = 200*10			| lines, those alike below each other as one: offset in the copy, first word, words, how many, screen offset
 | a0 = memory, d0 = bytes of it
 CSPR:	movem.l %d0-%d7/%a0-%a6,-(%sp)
 	movea.l %a0,%a2
 	add.l %a0,%d0
-	move.l %d0,CSTOP
-	sub.l #2*33000,%d0		| leave some for screens that do not cross a border (CSSCR)
-	move.l %d0,CSE
+	| ---- first the screens: none may cross a 64K border, for the code changes only the lower half of the address. The one in
+	| front of or behind the CPC's memory never does (main.s). The two others take 96256 bytes from the end at most
+	move.l #SCRBUF+0xff,%d1
+	clr.b %d1
+	bsr CSSCR
+	move.l %d1,SCR0A
+	move.l SCR2A,%d1
+	beq.s 1f
+	bsr CSSCR
+	move.l %d1,SCR2A
+1:	move.l %d0,CSE
+	sub.l %a2,%d0			| enough left?
+	cmp.l #CSLEFT,%d0
+	jblt 99f
 	moveq #0,%d0			| the car's pictures are only made when a stage starts; the shapes are the same
 	jbsr NCARM
 	move.l %a2,CSWP
@@ -69,8 +81,8 @@ CSPR:	movem.l %d0-%d7/%a0-%a6,-(%sp)
 	bsr CSCOPY
 	movea.l %a1,%a2
 	bra.s 4b
-9:	move.l %a2,CSUSED
-	movem.l (%sp)+,%d0-%d7/%a0-%a6
+9:	move.l %a2,CSUSED		| (for the tests)
+99:	movem.l (%sp)+,%d0-%d7/%a0-%a6
 	rts
 | place for a copy at a2 without a 64K border in it: d0 = bytes. Not equal: no room. d0, a2
 CSROOM:	move.l CSSZ,%d0
@@ -115,35 +127,30 @@ CSCARS:	tst.l CSTAB
 	dbra %d7,1b
 	movem.l (%sp)+,%d0-%d7/%a0-%a6
 9:	rts
-| d1 = a screen: another place for it if it crosses a 64K border and there is one -> d1
-CSSCR:	tst.l CSTAB
+| d1 = a screen: another place for it if it crosses a 64K border, at the end of the memory, d0 (then lower). d2
+CSSCR:	move.l %d1,%d2
+	bsr CSCROS
 	beq.s 9f
-	movem.l %d0/%d2,-(%sp)
-	move.l %d1,%d0
-	add.l #31999,%d0
-	eor.l %d1,%d0
-	swap %d0
-	tst.w %d0
-	beq.s 8f
-	move.l CSUSED,%d2
-	add.l #255,%d2
+	move.l %d0,%d2
+	sub.l #32000,%d2
 	clr.b %d2
-	move.l %d2,%d0
-	add.l #31999,%d0
-	eor.l %d2,%d0
-	swap %d0
-	tst.w %d0
+	bsr CSCROS
 	beq.s 1f
-	add.l #0x10000,%d2
+	add.l #31999,%d2		| right below the border in it
 	clr.w %d2
-1:	move.l %d2,%d0
-	add.l #32000,%d0
-	cmp.l CSTOP,%d0
-	bhi.s 8f
-	move.l %d0,CSUSED
-	move.l %d2,%d1
-8:	movem.l (%sp)+,%d0/%d2
+	sub.l #32000,%d2
+1:	move.l %d2,%d1
+	move.l %d2,%d0
 9:	rts
+| does a screen at d2 cross a 64K border? Not equal: yes
+CSCROS:	move.l %d2,-(%sp)
+	move.l %d2,-(%sp)
+	add.l #31999,(%sp)
+	move.w 4(%sp),%d2
+	cmp.w (%sp),%d2
+	movem.l (%sp)+,%d2		| (flags stay)
+	movem.l (%sp)+,%d2
+	rts
 | ---- a0 = picture (width, lines, planes, data): solid pixels to CSW and table of lines, CSD = how many different ones, CSSZ = size of
 | the copy. a2-a5 kept
 CSEXP:	movem.l %a2-%a3,-(%sp)
@@ -567,7 +574,7 @@ NCSPR:	move.l -4(%a0),%d1
 	add.w %d5,%d5
 	add.w %d5,%d5
 	move.l (%a1,%d5.w),%d5
-	move.w %d2,%d4			| where on the screen: does it cross a 64K border?
+	move.w %d2,%d4			| where on the screen (in one piece of 64K)
 	add.w %d4,%d4
 	add.w %d4,%d4
 	add.w %d2,%d4
@@ -578,10 +585,6 @@ NCSPR:	move.l -4(%a0),%d1
 	move.w %d0,%d4
 	lsl.w #3,%d4
 	adda.w %d4,%a1
-	move.w %d3,%d4
-	mulu #160,%d4
-	add.w %a1,%d4
-	bcs.s 6f
 	subq.w #1,%d1
 	lsr.w #4,%d1
 	sub.w %d0,%d1

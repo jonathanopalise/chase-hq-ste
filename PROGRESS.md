@@ -256,6 +256,14 @@ In a bend the original waits 1 to 4 pictures and then moves its hills by one byt
 now has its own place in thirds of a pixel, moved at `3e46` (`hot.py`) in every picture by its share of the same speed: 1, 1 1/3, 2, 4 or 8 pixels
 a picture. The game's own counter is as before. `bgtrace.sh` compares both, and measures the movement in the finished pictures.
 
+### Screens within one 64K piece
+
+Compiled sprites change only the lower half of the blitter's screen address, so no screen may cross a 64K border. This used to be tested for
+every sprite, as moving a screen at the start could fail. The screens are now placed before the sprites are compiled (`CSSCR` in
+`cspr.s`): the one beside the CPC's memory never crosses a border, the other two move to the end of the free memory if they do (at most 95,998 bytes
+of the 100,000 needed at least; without 60,000 left nothing is compiled). The test is gone. Memory is only taken if a screen moves: with
+2 MB there is now code for 159 instead of 146 silhouettes in the test build.
+
 ## Next
 
 - Replace the remaining placeholders (gantry, tunnel lamp, smoke and flames, helicopter, backgrounds of stages 2 to 5) with new STE artwork.

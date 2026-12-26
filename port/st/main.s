@@ -67,6 +67,7 @@ ISSTE:
 	move.l %d0,SCR2A
 	| what is still free is for ready-made code to draw sprites with (cspr.s)
 	clr.l CSTAB
+	clr.l SCR0A
 	move.l #-1,-(%sp)
 	move.w #0x48,-(%sp)		| Malloc: how much is there?
 	trap #1
@@ -96,17 +97,21 @@ CSMSG:	.asciz "\r\nPreparing sprites...\r\n"
 2:
 .endif
 .ifdef BARE
+.ifndef TRIPA				| test: place of the third screen
+TRIPA = 0xf0000
+.endif
 	clr.l SPLD
 	clr.l SCR2A
 	clr.l CSTAB
+	clr.l SCR0A
+.ifdef TRIP
+	move.l #TRIPA,SCR2A
+.endif
 .ifdef CSPRT				| test: size of the memory from 2 MB on
 	lea SSTK,%sp
 	lea 0x200000,%a0
 	move.l #CSPRT,%d0
 	jbsr CSPR
-.endif
-.ifdef TRIP
-	move.l #0xf0000,SCR2A
 .endif
 .ifdef SAYTEST				| (the debugger puts the unpacked samples there, with the table in front)
 	move.l #0x200000,SPLD
@@ -191,24 +196,20 @@ CSMSG:	.asciz "\r\nPreparing sprites...\r\n"
 	move.l %d1,(%a0)+
 	add.l #0xff,%d2
 	clr.b %d2
-	move.l %d2,%d1
-	jbsr CSSCR
-	move.l %d1,SCR1
+	move.l %d2,SCR1			| (in one piece of 64K: both parts end or start at a border)
 	add.l #32000,%d2
 	move.l %d2,(%a0)+		| what the screen leaves of the larger part
 	move.l %d3,(%a0)+
 	clr.l (%a0)
+	move.l SCR0A,%d0		| (somewhere else if this one crosses a 64K border: CSPR)
+	bne.s 1f
 	move.l #SCRBUF+0xff,%d0
 	clr.b %d0
-	move.l %d0,%d1
-	jbsr CSSCR
-	move.l %d1,%d0
-	move.l %d0,SCR0
+1:	move.l %d0,SCR0
 	move.l %d0,SHOWN
 	move.w #2,NSCN
 	move.l SCR2A,%d1		| a third screen, if there was memory for it: no waiting for a free one
 	beq.s 1f
-	jbsr CSSCR
 	move.l %d1,SCR2
 	addq.w #1,NSCN
 	movea.l %d1,%a0
