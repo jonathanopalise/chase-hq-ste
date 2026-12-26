@@ -153,6 +153,7 @@ SKIPRS:	movem.l %d0/%a0-%a3,-(%sp)
 	rts
 	.include "lib.s"
 	.include "say.s"
+	.include "mus.s"
 	.balign 2
 	.include "z80.s"
 	.balign 2
@@ -172,6 +173,13 @@ SPLD:	.long 0
 SAYN:	.long 0
 SAYB:	.word 0
 SPMODE:	.word 0
+MUSP:	.long 0
+MUSF:	.word 0
+MUSON:	.word 0
+MUSPAU:	.word 0
+MUSMX:	.word 0
+MUSNP:	.word 0
+MUSCH:	.word 0
 SPRND:	.word 0
 VBLC:	.word 0
 CUR:	.word 0

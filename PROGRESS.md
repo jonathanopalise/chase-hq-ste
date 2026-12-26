@@ -264,6 +264,17 @@ every sprite, as moving a screen at the start could fail. The screens are now pl
 of the 100,000 needed at least; without 60,000 left nothing is compiled). The test is gone. Memory is only taken if a screen moves: with
 2 MB there is now code for 159 instead of 146 silhouettes in the test build.
 
+### Tune until the chase begins
+
+A tune for the sound chip (`music/stage1.ym`, not in the repository) starts with every stage at "setting off" (`035f`) and ends when the target
+is sighted (`3c5c`). It repeats, waits while the game keeps the chip silent, and goes on afterwards. The engine keeps channel C to itself, as before.
+The tune has three voices, so `mkmus.py` fits it to A and B: bass, kick and melody as written, snares and toms in place of the bass for up to 4 (toms 7)
+frames, or in place of the melody where that only holds a fading note, cymbals as noise with the bass. The quiet chords are left out. The chip
+has one noise pitch: skids have precedence. Player: `mus.s`, 50 Hz in the VBL, about 5K with the data and 0.1 frames a second.
+
+`psg.sh` records every write to the chip in a drive, `psgcheck.py` compares it with the tune and with the engine of an older build, `psgwav.c`
+makes it audible.
+
 ## Next
 
 - Replace the remaining placeholders (gantry, tunnel lamp, smoke and flames, helicopter, backgrounds of stages 2 to 5) with new STE artwork.

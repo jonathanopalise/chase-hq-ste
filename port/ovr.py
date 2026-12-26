@@ -28,7 +28,7 @@ ov(0x06cd,'',next=(0x06e8,),de={'A','Z','S','P'})
 for a,b in((0x0fff,0x139f),(0x117c,0x1185),(0x1e79,0x1e86),(0x3c5f,0x3c68)):ov(a,'',next=(b,),de={'A','Z','S','P'})
 # setting off: always a caption, as on the 64K CPC, and none of the 128K one's speech (trace.c changes the original the same way)
 # captions or samples: say.s
-ov(0x035f,'	move.w #L0362-ST,-(%sp)\n	jbra L1db4',next=(0x0362,0x1db4),use={'A','H','L'},nofall=1)
+ov(0x035f,'	jbsr MUSST\n	move.w #L0362-ST,-(%sp)\n	jbra L1db4',next=(0x0362,0x1db4),use={'A','H','L'},nofall=1)
 ov(0x0b79,'	jbsr SPTUP',use={"A'"},de=ALLDEF)
 ov(0x1dd0,'	move.b %d0,0x17c1-0x8000(%a5)\n	jbsr SPMSG',use={'A','H','L'},de=ALLDEF)
 ov(0x1dd4,'	jbsr SPTICK\n	jbeq L1dd3\n	move.b 0x17c1-0x8000(%a5),%d0',next=(0x1dd7,0x1dd3),de={'A'})

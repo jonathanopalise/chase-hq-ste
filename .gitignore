@@ -59,3 +59,9 @@ port/p_*/
 # speech: not ours to publish: port/smp/say/*.wav (see mkpack.py); without them there are only captions
 port/say_*/
 port/fx_*/
+# tunes: not ours to publish: port/music/*.ym (see mkmus.py); without them there is only the engine
+port/music/
+port/st/music.s
+port/psg*/
+port/sp_*.sh
+port/psgwav

@@ -1,7 +1,7 @@
 CHASE H.Q. - Amstrad CPC version, recompiled for the Atari STE
 ==============================================================
 
-Needs:  Atari STE, 1 MB RAM (834K free), colour/TV display (50 Hz).
+Needs:  Atari STE, 1 MB RAM (840K free), colour/TV display (50 Hz).
         With 2 MB or more the radio messages are spoken.
 
 Running it

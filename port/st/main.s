@@ -347,25 +347,8 @@ VBL:	movem.l %d0-%d2/%a0-%a1,-(%sp)
 	clr.l PEND
 	jbsr NVBL
 1:	jbsr NVBT
-	tst.b YMD
-	beq.s 2f
-	clr.b YMD
-	lea 0xffff8800.w,%a0
-	lea YMS,%a1
-	move.b #4,(%a0)
-	move.b (%a1)+,2(%a0)
-	move.b #5,(%a0)
-	move.b (%a1)+,2(%a0)
-	move.b #6,(%a0)
-	move.b (%a1)+,2(%a0)
-	move.b #7,(%a0)
-	move.b (%a0),%d0
-	and.b #0xc0,%d0
-	or.b (%a1)+,%d0
-	move.b %d0,2(%a0)
-	move.b #10,(%a0)
-	move.b (%a1)+,2(%a0)
-2:	| sample player
+	bsr SOUND
+	| sample player
 	tst.w SPKT
 	beq.s 3f
 	subq.w #1,SPKT
@@ -427,6 +410,39 @@ SAYNX:	move.w (%a1)+,%d0
 	movem.l (%sp)+,%d0-%d2/%a0-%a1
 	rte
 5:	jmp EXIT
+| the sound chip, 50 times a second: channel C and the noise pitch as the game wants them (AYDUMP), A and B a tune (music.s)
+| d0, d1, a0, a1
+SOUND:	lea 0xffff8800.w,%a0
+	tst.b YMD
+	beq.s 1f
+	clr.b YMD
+	lea YMS,%a1
+	move.b #4,(%a0)
+	move.b (%a1)+,2(%a0)
+	move.b #5,(%a0)
+	move.b (%a1)+,2(%a0)
+	move.b #10,(%a0)
+	move.b YMS+4,2(%a0)
+	st MUSCH
+1:	jbsr MUSVBL			| -> MUSMX, MUSNP; sets MUSCH
+	tst.b MUSCH
+	beq.s 9f
+	clr.b MUSCH
+	move.b YMS+3,%d1		| mixer: C from the game, A and B from the tune (or off)
+	move.b YMS+2,%d0		| one noise pitch for all: the game's, if it uses noise
+	btst #5,%d1
+	beq.s 2f
+	move.b MUSNP,%d0
+2:	move.b #6,(%a0)
+	move.b %d0,2(%a0)
+	and.b #0x24,%d1
+	or.b MUSMX,%d1
+	move.b #7,(%a0)
+	move.b (%a0),%d0		| (keep the port directions)
+	and.b #0xc0,%d0
+	or.b %d1,%d0
+	move.b %d0,2(%a0)
+9:	rts
 | where the picture is being read from -> d1
 VIDCNT:	moveq #0,%d1
 	move.b 0xffff8205.w,%d1
@@ -667,6 +683,8 @@ YMINIT:	lea 0xffff8800.w,%a0
 	move.b (%a0),%d0
 	or.b #0x3f,%d0
 	move.b %d0,2(%a0)
+	move.b #0x3f,YMS+3
+	move.b #0x1b,MUSMX
 	rts
 | ---------------------------------------------------------------- services called by the translated code (user mode)
 TRAP:
@@ -746,6 +764,8 @@ AYDUMP:	move.l %d0,-(%sp)
 	move.b 0x174d-0x8000(%a5),%d0
 	and.b #0x0f,%d0
 	move.b %d0,YMS+4
+	cmp.b #63,0x174a-0x8000(%a5)	| all off (0abe: pause, time up, end of a stage): so is the tune, until the engine is heard again
+	seq MUSPAU
 	st YMD
 	move.l (%sp)+,%d0
 	rts
@@ -789,6 +809,7 @@ KEYSCAN: movem.l %d0-%d1/%a0-%a1,-(%sp)
 	.include "video.s"
 	.include "lib.s"
 	.include "say.s"
+	.include "mus.s"
 	.balign 2
 	.include "z80.s"
 	.balign 2
