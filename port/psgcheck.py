@@ -10,11 +10,13 @@ def ev(d):
         m=re.search(r"commands from 'm_(\w+)\.ini",l)
         if m:o.append((m[1],0))
     return o
-n=ev(sys.argv[1]);y=ym('music/stage1.ym');A,B,N,_=fit(y);R=[0]*16;fr=-1;on=False;bad=0;ticks=0;seen=None;after=0;log=[];q=[];gap=0
+n=ev(sys.argv[1]);TU={k:(ym(f),)+fit(ym(f))[:3] for k,f in(('MUSST','music/stage1.ym'),('SPSEE','music/pursuit.ym'))};y,A,B,N=TU['MUSST'];R=[0]*16;fr=-1;on=False;bad=0;ticks=0;seen=None;after=0;log=[];q=[];gap=0
 for i,(r,v) in enumerate(n):
     if isinstance(r,str):
-        if r=='MUSST':fr=0;on=True
-        if r=='SPSEE' and on:log.append(('sighted at tune frame',ticks));on=False
+        if r in TU:log.append((r,'at',ticks));y,A,B,N=TU[r];fr=0;on=True
+        if r=='L10f8':log.append(('cars stopped at',ticks));on=False
+        if r=='L1166':log.append(('last hit at',ticks))
+        if r=='L031e':log.append(('next stage at',ticks));on=False
         continue
     R[r]=v
     if r==7 and i and n[i-1][0]==6:

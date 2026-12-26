@@ -275,6 +275,12 @@ has one noise pitch: skids have precedence. Player: `mus.s`, 50 Hz in the VBL, a
 `psg.sh` records every write to the chip in a drive, `psgcheck.py` compares it with the tune and with the engine of an older build, `psgwav.c`
 makes it audible.
 
+### Tune for the pursuit
+
+`music/pursuit.ym` (not in the repository) takes over when the target is sighted and ends when both cars have stopped after the arrest (`10f8`),
+so that the bonus is counted without it. It goes through `mkmus.py` like the first one; where its melody rests, the third voice is heard
+there. 10K more memory. The logic check leaves the tunes' data out (`NOMUS`): there is no room for it.
+
 ## Next
 
 - Replace the remaining placeholders (gantry, tunnel lamp, smoke and flames, helicopter, backgrounds of stages 2 to 5) with new STE artwork.

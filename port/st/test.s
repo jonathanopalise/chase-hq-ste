@@ -153,6 +153,9 @@ SKIPRS:	movem.l %d0/%a0-%a3,-(%sp)
 	rts
 	.include "lib.s"
 	.include "say.s"
+NOMUS = 1				| (no room for it here)
+NMUS1 = 0
+NMUS2 = 0
 	.include "mus.s"
 	.balign 2
 	.include "z80.s"

@@ -33,6 +33,8 @@ ov(0x0b79,'	jbsr SPTUP',use={"A'"},de=ALLDEF)
 ov(0x1dd0,'	move.b %d0,0x17c1-0x8000(%a5)\n	jbsr SPMSG',use={'A','H','L'},de=ALLDEF)
 ov(0x1dd4,'	jbsr SPTICK\n	jbeq L1dd3\n	move.b 0x17c1-0x8000(%a5),%d0',next=(0x1dd7,0x1dd3),de={'A'})
 ov(0x3c5c,'	jbsr SPSEE\n	move.w #0x11de,{HL}',next=(0x3c5f,),de={'H','L'})
+# both cars have stopped: the end of the pursuit's tune (mus.s)
+ov(0x10f8,'	jbsr MUSOFF\n	moveq #0,%d0',next=(0x10f9,),de={'A','Z','S','P'})
 ov(0x0f14,'	jbsr KEYSCAN',de=ALLDEF)
 ov(0x0dcd,'	jbsr PRESENT',next=(0x0de2,),de={'A','B','Z','S','P'})
 ov(0x0ef4,'''	moveq #7,%d4

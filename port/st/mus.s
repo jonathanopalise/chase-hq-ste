@@ -1,15 +1,30 @@
 | Tunes on channels A and B of the sound chip; the engine keeps C. Data: music.s, made by mkmus.py.
-| MUSGO starts one, MUSOFF ends it; the VBL plays it. While the game has the chip silent (MUSPAU) it waits and then goes on.
+| The VBL plays them. While the game has the chip silent (MUSPAU: pause, arrest, end of the game) they wait; then they go on, or
+| the next stage starts its own.
+.ifndef NOMUS
 	.include "music.s"
+.endif
 | a stage begins ("setting off", 035f): its tune from the start
 MUSST:
-.if NMUS
+.if NMUS1
+	clr.b MUSON			| (the VBL may come in between)
 	move.l #MUS1,MUSP
-	clr.w MUSF
-	st MUSON
+	bra.s MUSGO
+.else
+	bra.s MUSOFF
 .endif
+| the car being chased is in sight (3c5c): the pursuit's
+MUSPU:
+.if NMUS2
+	clr.b MUSON			| (the VBL may come in between)
+	move.l #MUS2,MUSP
+.else
+	bra.s MUSOFF
+.endif
+MUSGO:	clr.w MUSF
+	st MUSON
 	rts
-| the car being chased is in sight (3c5c)
+| both have stopped (10f8)
 MUSOFF:	clr.b MUSON
 	rts
 | each VBL: a0 = sound chip. -> MUSMX = mixer bits of A and B, MUSNP = noise pitch, MUSCH set if these may have changed. d0, d1, a1

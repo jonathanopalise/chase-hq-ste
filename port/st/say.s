@@ -105,7 +105,7 @@ SPTICK:	tst.b SPMODE
 3:	move.w #0,%ccr
 	rts
 | announcements: these have their text as well
-SPSEE:	jbsr MUSOFF			| (and the pursuit begins)
+SPSEE:	jbsr MUSPU			| (and the pursuit begins)
 	bsr SPON
 	beq.s 9f
 	move.b #0x0b,0x17c2-0x8000(%a5)
